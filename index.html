@@ -1078,15 +1078,20 @@ function vvDeyeNotifyChanges(oldStations,newStations){if(!oldStations.length)ret
 let vvDeyeAlertQueue=[];
 function vvVoltageJournalPage(){if(vvRole!=='admin')return '<div class="panel">Доступ лише адміністратору</div>';return '<div class="panel"><h2>Журнал напруги</h2><p class="note">Серверний журнал відхилень напруги. Єдині контрольні межі для всіх інверторів: 165–255 В. Push для цих подій не надсилаються.</p><input id="vv-voltage-search" placeholder="Адреса, назва, серійний номер або ID" oninput="vvVoltageJournalRender()" style="width:100%"><button onclick="vvVoltageJournalRender()">Оновити журнал</button><div id="vv-voltage-results"></div></div>'}
 let vvVoltageJournalBusy=false;
+let vvVoltageOutsideHandlerReady=false;
 async function vvVoltageJournalRender(){
  const root=document.getElementById('vv-voltage-results');if(!root||vvVoltageJournalBusy)return;
- vvVoltageJournalBusy=true;root.textContent='Завантаження серверного журналу…';
+ vvVoltageJournalBusy=true;root.textContent='Завантаження журналу за останні 30 днів…';
  try{
-  const {data,error}=await vvClient.from('vv_voltage_events').select('station_id,station_name,serial_number,phase,voltage,min_voltage,max_voltage,event_state,sample_at').order('sample_at',{ascending:false}).limit(500);
+  const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
+  const {data,error}=await vvClient.from('vv_voltage_events').select('station_id,station_name,serial_number,phase,voltage,min_voltage,max_voltage,event_state,sample_at').gte('sample_at',cutoff).order('sample_at',{ascending:false}).limit(2000);
   if(error)throw error;
   const q=(document.getElementById('vv-voltage-search')?.value||'').trim().toLowerCase();
   const rows=(data||[]).filter(e=>[e.station_name,e.station_id,e.serial_number,e.phase].some(v=>String(v??'').toLowerCase().includes(q)));
-  root.innerHTML=rows.map(e=>'<div class="panel" style="margin:10px 0"><b>'+esc(e.station_name||e.station_id)+'</b><div class="note">'+esc(e.station_id)+(e.serial_number?' · SN: '+esc(e.serial_number):'')+'</div><div style="margin:8px 0;color:'+(e.event_state==='normal'?'#81cf96':'#ff9999')+'">'+(e.event_state==='low'?'Низька напруга':e.event_state==='high'?'Висока напруга':'Напруга повернулась у норму')+' · '+esc(e.phase)+' · <b>'+esc(e.voltage)+' В</b></div><div class="note">Межі інвертора: '+esc(e.min_voltage)+'–'+esc(e.max_voltage)+' В · '+esc(vvDeyeTimestamp(e.sample_at))+'</div></div>').join('')||'<p class="note">Серверний журнал поки порожній. Він заповниться після отримання від Deye напруги та обох порогів захисту.</p>';
+  const groups=new Map();
+  for(const e of rows){const id=String(e.station_id);if(!groups.has(id))groups.set(id,{id,name:e.station_name||id,serial:e.serial_number,events:[]});const g=groups.get(id);if(!g.name&&e.station_name)g.name=e.station_name;if(!g.serial&&e.serial_number)g.serial=e.serial_number;g.events.push(e)}
+  root.innerHTML=Array.from(groups.values()).map(g=>'<details name="vv-voltage-stations" class="panel vv-voltage-group" style="margin:10px 0;padding:0;overflow:hidden"><summary style="cursor:pointer;list-style:none;padding:15px;display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="min-width:0"><b>'+esc(g.name)+'</b><span class="note" style="display:block;margin-top:4px">'+esc(g.id)+(g.serial?' · SN: '+esc(g.serial):'')+'</span></span><span class="pill">'+g.events.length+' записів　⌄</span></summary><div style="padding:0 15px 12px">'+g.events.map(e=>'<div style="border-top:1px solid #414141;padding:12px 0"><div style="font-weight:650">'+esc(vvDeyeTimestamp(e.sample_at))+'</div><div style="margin-top:6px;color:'+(e.event_state==='normal'?'#81cf96':'#ff9999')+'">'+(e.event_state==='low'?'Низька напруга':e.event_state==='high'?'Висока напруга':'Повернення до норми')+' · '+esc(e.phase)+' · <b>'+esc(e.voltage)+' В</b></div><div class="note">Контрольні межі: 165–255 В</div></div>').join('')+'</div></details>').join('')||'<p class="note">За останні 30 днів записів немає.</p>';
+  if(!vvVoltageOutsideHandlerReady){document.addEventListener('click',e=>{const open=root.querySelector('details[open]');if(open&&!e.target.closest('#vv-voltage-results'))open.open=false},true);vvVoltageOutsideHandlerReady=true}
  }catch(e){root.textContent='Не вдалося завантажити журнал: '+(e.message||e)}
  finally{vvVoltageJournalBusy=false}
 }
@@ -1632,8 +1637,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_7354ec60';
-const VV_VERSION='v0.3.36';
+const VV_BUILD='VVHASH_7354ec61';
+const VV_VERSION='v0.3.37';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_7354ec60');
