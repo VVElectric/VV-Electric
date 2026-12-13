@@ -1160,6 +1160,22 @@ async function vvDeyeReadProtection(id){
     mpLine.textContent='Додаткова перевірка Deye: '+(Array.isArray(mp.keys)?mp.keys.length:0)+' вимірюваних точок'+(matches.length?'; можливі ідентифікаційні поля: '+matches.join(', '):'; точного номера моделі або IP Protection серед назв точок немає');
    }else if(mp.error){mpLine.textContent='Додаткова перевірка точок Deye недоступна: '+mp.error;}
    block.appendChild(mpLine);
+   const liveIdentity=report.liveIdentity||{};
+   const liveEntries=Object.entries(liveIdentity);
+   if(liveEntries.length){
+    const liveLine=document.createElement('div');liveLine.className='note';
+    liveLine.textContent='Фактичні дані інвертора: '+liveEntries.map(([k,v])=>k+': '+(v&&typeof v==='object'?(v.value??'—')+(v.unit?' '+v.unit:''):String(v))).join(' · ');
+    block.appendChild(liveLine);
+   }else{
+    const liveLine=document.createElement('div');liveLine.className='note';
+    liveLine.textContent='Фактичні значення RatedPower / ProtocolVersion / LithiumBatteryVersionNumber не повернуті Deye або телеметрія недоступна.';
+    block.appendChild(liveLine);
+   }
+   const liveProtection=Object.entries(report.liveProtectionCandidates||{});
+   if(liveProtection.length){
+    const liveLine=document.createElement('div');liveLine.textContent='Можливі параметри захисту з телеметрії: '+liveProtection.map(([k,v])=>k+': '+(v&&typeof v==='object'?(v.value??'—')+(v.unit?' '+v.unit:''):String(v))).join(' · ');
+    block.appendChild(liveLine);
+   }
    const values=Object.entries(report.protectionCandidates||{});
    if(values.length){
     const detail=document.createElement('div');detail.textContent='Параметри захисту: '+values.map(([k,v])=>k+': '+String(v)).join(' · ');block.appendChild(detail);
@@ -1642,8 +1658,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_efbc7db8';
-const VV_VERSION='v0.3.27';
+const VV_BUILD='VVHASH_9d9eaf1b';
+const VV_VERSION='v0.3.28';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
