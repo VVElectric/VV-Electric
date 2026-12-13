@@ -1150,12 +1150,15 @@ async function vvDeyeReadProtection(id){
   el.replaceChildren();
   for(const report of (result.reports||[])){
    const block=document.createElement('div');block.style.cssText='padding:7px 0;border-top:1px solid #444';
-   if(report.error){block.textContent='Інвертор: '+report.error;el.appendChild(block);continue;}
+   const identity=[report.exactModel,report.productFamily,report.phaseCount?report.phaseCount+' фази':null,report.productId?'productId '+report.productId:null].filter(Boolean).join(' · ');
+   const head=document.createElement('div');head.style.cssText='font-weight:600;margin-bottom:4px';head.textContent=(identity||'Модель не визначена')+(report.deviceSn?' · SN '+report.deviceSn:'');block.appendChild(head);
+   if(report.error){const detail=document.createElement('div');detail.textContent='Помилка читання: '+report.error;block.appendChild(detail);el.appendChild(block);continue;}
    const values=Object.entries(report.protectionCandidates||{});
    if(values.length){
-    block.textContent='Параметри захисту: '+values.map(([k,v])=>k+': '+String(v)).join(' · ');
+    const detail=document.createElement('div');detail.textContent='Параметри захисту: '+values.map(([k,v])=>k+': '+String(v)).join(' · ');block.appendChild(detail);
    }else{
-    block.textContent='IP Protection не повернувся. Deye повернув параметри: '+((report.configKeys||[]).join(', ')||'список порожній');
+    const detail=document.createElement('div');detail.textContent='IP Protection ще не доступний через Deye Cloud API. Отримані параметри: '+((report.configKeys||[]).join(', ')||'список порожній');block.appendChild(detail);
+    const status=document.createElement('div');status.className='note';status.textContent=report.identificationStatus==='family-only'?'Deye передав лише сімейство пристрою, без точної моделі.':'Точна модель відсутня у відповіді Deye.';block.appendChild(status);
    }
    el.appendChild(block);
   }
@@ -1632,8 +1635,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_1241d272';
-const VV_VERSION='v0.3.25';
+const VV_BUILD='VVHASH_1ffd7f78';
+const VV_VERSION='v0.3.26';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
