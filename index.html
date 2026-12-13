@@ -1153,6 +1153,13 @@ async function vvDeyeReadProtection(id){
    const identity=[report.exactModel,report.productFamily,report.phaseCount?report.phaseCount+' фази':null,report.productId?'productId '+report.productId:null].filter(Boolean).join(' · ');
    const head=document.createElement('div');head.style.cssText='font-weight:600;margin-bottom:4px';head.textContent=(identity||'Модель не визначена')+(report.deviceSn?' · SN '+report.deviceSn:'');block.appendChild(head);
    if(report.error){const detail=document.createElement('div');detail.textContent='Помилка читання: '+report.error;block.appendChild(detail);el.appendChild(block);continue;}
+   const mp=report.measurePointInfo||{};
+   const mpLine=document.createElement('div');mpLine.className='note';
+   if(mp.available){
+    const matches=Array.isArray(mp.identityKeys)?mp.identityKeys:[];
+    mpLine.textContent='Додаткова перевірка Deye: '+(Array.isArray(mp.keys)?mp.keys.length:0)+' вимірюваних точок'+(matches.length?'; можливі ідентифікаційні поля: '+matches.join(', '):'; точного номера моделі або IP Protection серед назв точок немає');
+   }else if(mp.error){mpLine.textContent='Додаткова перевірка точок Deye недоступна: '+mp.error;}
+   block.appendChild(mpLine);
    const values=Object.entries(report.protectionCandidates||{});
    if(values.length){
     const detail=document.createElement('div');detail.textContent='Параметри захисту: '+values.map(([k,v])=>k+': '+String(v)).join(' · ');block.appendChild(detail);
@@ -1635,8 +1642,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_1ffd7f78';
-const VV_VERSION='v0.3.26';
+const VV_BUILD='VVHASH_efbc7db8';
+const VV_VERSION='v0.3.27';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
