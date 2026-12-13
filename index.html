@@ -1180,7 +1180,7 @@ async function vvDeyeReadProtection(id){
    if(values.length){
     const detail=document.createElement('div');detail.textContent='Параметри захисту: '+values.map(([k,v])=>k+': '+String(v)).join(' · ');block.appendChild(detail);
    }else{
-    const detail=document.createElement('div');detail.textContent='IP Protection ще не доступний через Deye Cloud API. Отримані параметри: '+((report.configKeys||[]).join(', ')||'список порожній');block.appendChild(detail);
+    const detail=document.createElement('div');detail.textContent='IP Protection не повернувся: у публічній Deye Cloud OpenAPI немає задокументованого запиту читання Grid Setting-IP Protection. Наявний customControl потребує офіційної Modbus-карти саме цієї моделі; неперевірені команди не надсилаються. Інші отримані параметри: '+((report.configKeys||[]).join(', ')||'список порожній');block.appendChild(detail);
     const status=document.createElement('div');status.className='note';status.textContent=report.identificationStatus==='family-only'?'Deye передав лише сімейство пристрою, без точної моделі.':'Точна модель відсутня у відповіді Deye.';block.appendChild(status);
    }
    el.appendChild(block);
@@ -1658,8 +1658,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_9d9eaf1b';
-const VV_VERSION='v0.3.28';
+const VV_BUILD='VVHASH_d22ef861';
+const VV_VERSION='v0.3.29';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
