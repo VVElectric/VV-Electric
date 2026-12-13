@@ -1109,7 +1109,7 @@ root.innerHTML=(vvDeyeAlertQueue.length?`<div class="panel"><b>Зміни зв�
 (arr.length?arr.map(x=>{
 const id=String(x.id),settings=w[id]===true?{link:true}:w[id]||{};
 return `<details data-deye-id="${esc(id)}" class="panel" style="margin:10px 0;padding:14px"><summary style="cursor:pointer"><b>${esc(x.name||'Без назви')}</b> · ${vvDeyeStatus(x)==='online'?'🟢 На зв’язку':vvDeyeStatus(x)==='offline'?'🔴 Без зв’язку':vvDeyeStatus(x)==='no_device'?'⚪ Без пристрою':'⚪ Невідомо'} · ${gridLabel(x)}</summary>
-<div class="note">${esc(x.location||'')} · ID ${esc(id)}</div><div class="note" style="margin-top:7px">🕒 Останні дані: ${esc(vvDeyeTimestamp(x.telemetryAt))}<div>🔄 Інтервал передачі: ${Number(x.telemetryIntervalSeconds)>0&&Number.isFinite(Number(x.telemetryIntervalSeconds))?'≈'+Math.round(Number(x.telemetryIntervalSeconds)/6)/10+' хв (оцінка)':x.telemetryCadence==='1min'?'≈1 хв (оцінка)':x.telemetryCadence==='5min'?'≈5 хв (оцінка)':'невідомо'}</div><div>⏱️ Затримка даних: ${vvDeyeAgeLabel(x.telemetryAt)}${x.telemetryStale?' · ⚠️ Дані застаріли':''}</div></div>
+<div class="note">${esc(x.location||'')} · ID ${esc(id)}${x.serialNumber?' · SN '+esc(x.serialNumber):''}</div><div class="note" style="margin-top:7px">🕒 Останні дані: ${esc(vvDeyeTimestamp(x.telemetryAt))}<div>🔄 Інтервал передачі: ${Number(x.telemetryIntervalSeconds)>0&&Number.isFinite(Number(x.telemetryIntervalSeconds))?'≈'+Math.round(Number(x.telemetryIntervalSeconds)/6)/10+' хв (оцінка)':x.telemetryCadence==='1min'?'≈1 хв (оцінка)':x.telemetryCadence==='5min'?'≈5 хв (оцінка)':'невідомо'}</div><div>⏱️ Затримка даних: ${vvDeyeAgeLabel(x.telemetryAt)}${x.telemetryStale?' · ⚠️ Дані застаріли':''}</div></div>
 <button type="button" style="margin-top:10px" onclick="vvDeyePin('${id}')">${pins[id]?'📌 Відкріпити станцію':'📌 Закріпити станцію'}</button>
 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0">
 <div>🔋 АКБ<br><b>${metric(x,['batterySOC','batterySoc','soc'],'%')}</b></div>
@@ -1600,8 +1600,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_ea86541d';
-const VV_VERSION='v0.3.20';
+const VV_BUILD='VVHASH_f1abcf7c';
+const VV_VERSION='v0.3.21';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
