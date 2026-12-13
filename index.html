@@ -1118,6 +1118,7 @@ return `<details data-deye-id="${esc(id)}" class="panel" style="margin:10px 0;pa
 <div>☀️ За сьогодні<br><b>${metric(x,['generationToday'],' кВт·год')}</b></div>
 <div>☀️ За весь час<br><b>${metric(x,['generationTotal'],' кВт·год')}</b></div>
 <div>🏠 Будинок<br><b>${metric(x,['loadPower'],' W')}</b></div><div style="grid-column:1/-1">⚡ Напруга входу GRID<br><b>${['L1','L2','L3','L1L2','L2L3','L3L1'].filter(k=>x.gridVoltages?.[k]!=null&&Number.isFinite(Number(x.gridVoltages[k]))).map(k=>k.replace(/^(L[123])(L[123])$/,'$1–$2')+': '+Number(x.gridVoltages[k]).toLocaleString('uk-UA',{maximumFractionDigits:1})+' В').join(' · ')||'Немає даних від Deye'}</b>${x.gridVoltageAt?'<div class="note">Оновлено: '+esc(vvDeyeTimestamp(x.gridVoltageAt))+'</div>':''}${x.gridVoltageLimits?.min!=null&&x.gridVoltageLimits?.max!=null?'<div class="note">Межі Deye: '+esc(x.gridVoltageLimits.min)+'–'+esc(x.gridVoltageLimits.max)+' В</div>':'<div class="note">Межі захисту: Deye не передав</div>'}</div>
+<div style="grid-column:1/-1;margin-top:8px"><button type="button" onclick="vvDeyeReadProtection('${id}')">Перевірити параметри захисту в Deye</button><div id="vv-deye-protection-${id}" class="note" style="margin-top:7px">Зчитування лише для перегляду — налаштування інвертора не змінюються.</div></div>
 <div>⚡ Мережа<br><b>${metric(x,['gridPower'],' W')}</b><div class="note">${gridLabel(x)}</div></div>
 </div>
 
@@ -1132,6 +1133,36 @@ if(Math.abs(window.scrollY-scrollY)>2)window.scrollTo(0,scrollY);
 }
 const vvDeyeAlarmCache=new Map();
 const vvDeyeAlarmSeen=new Map();
+async function vvDeyeReadProtection(id){
+ const el=document.getElementById('vv-deye-protection-'+id);if(!el)return;
+ el.textContent='Зчитую параметри з інвертора…';
+ try{
+  const {data:{session}}=await vvClient.auth.getSession();
+  if(!session)throw Error('Потрібен вхід');
+  const response=await fetch(VV_URL+'/functions/v1/deye-voltage-config',{
+   method:'POST',
+   headers:{'Content-Type':'application/json',apikey:VV_KEY,Authorization:'Bearer '+session.access_token},
+   body:JSON.stringify({stationId:Number(id),companyId:vvDeyeCompanyId}),
+   cache:'no-store'
+  });
+  const result=await response.json();
+  if(!response.ok||!result.ok)throw Error(result.error||'Не вдалося зчитати параметри');
+  el.replaceChildren();
+  for(const report of (result.reports||[])){
+   const block=document.createElement('div');block.style.cssText='padding:7px 0;border-top:1px solid #444';
+   if(report.error){block.textContent='Інвертор: '+report.error;el.appendChild(block);continue;}
+   const values=Object.entries(report.protectionCandidates||{});
+   if(values.length){
+    block.textContent='Параметри захисту: '+values.map(([k,v])=>k+': '+String(v)).join(' · ');
+   }else{
+    block.textContent='IP Protection не повернувся. Deye повернув параметри: '+((report.configKeys||[]).join(', ')||'список порожній');
+   }
+   el.appendChild(block);
+  }
+  if(!result.reports?.length)el.textContent='Deye не повернув даних про інвертор.';
+  const stamp=document.createElement('div');stamp.className='note';stamp.textContent='Перевірено: '+vvDeyeTimestamp(result.checkedAt);el.appendChild(stamp);
+ }catch(e){el.textContent='Помилка читання: '+(e.message||e)}
+}
 async function vvDeyeFetchAlerts(id,notify=false){
  const {data:{session}}=await vvClient.auth.getSession();
  if(!session)throw Error('Потрібен вхід');
@@ -1601,8 +1632,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_053eb46b';
-const VV_VERSION='v0.3.22';
+const VV_BUILD='VVHASH_ea0a62c3';
+const VV_VERSION='v0.3.23';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
