@@ -1176,9 +1176,9 @@ async function vvDeyeReadProtection(id){
    limitLine.textContent='Grid Set2 · Normal connect · Low voltage (MIN): '+(limits.min!=null?limits.min+' В':'не зчитано')+' · High voltage (MAX): '+(limits.max!=null?limits.max+' В':'не зчитано');
    block.appendChild(limitLine);
    if(!limits.available){
-    const detail=document.createElement('div');detail.className='note';detail.textContent='Deye Cloud dynamicControl read не повертає Grid Set2. Для автоматичного читання потрібен підтверджений read-only запит Grid Setting для точної моделі. Налаштування інвертора не змінювалися. Отримані параметри dynamicControl: '+((report.configKeys||[]).join(', ')||'список порожній');block.appendChild(detail);
+    const detail=document.createElement('div');detail.className='note';detail.textContent='Автовизначення охоплює всі інвертори станції незалежно від потужності; фази визначаються за productId, моделлю та телеметрією. Стандартний Deye Cloud API поки не повертає Grid Set2 Normal connect. Межі не підставляються, налаштування інвертора не змінювалися.';block.appendChild(detail);
    }
-   const status=document.createElement('div');status.className='note';status.textContent=report.identificationStatus==='family-only'?'Deye передав лише сімейство пристрою, без точної моделі.':'Точна модель відсутня у відповіді Deye.';block.appendChild(status);
+   const status=document.createElement('div');status.className='note';status.textContent=report.ratedPowerW?'Потужність: '+(report.ratedPowerW/1000).toLocaleString('uk-UA',{maximumFractionDigits:2})+' кВт · визначення: '+(report.identificationStatus==='exact-model'?'точна модель':report.identificationStatus==='family-only'?'сімейство productId':report.identificationStatus==='auto-detected'?'автоматично за телеметрією':'невідомо')+(report.phaseSource?' · фази: '+report.phaseSource:''):'Потужність не зчитана з телеметрії · ідентифікація: '+(report.identificationStatus||'невідомо');block.appendChild(status);
    el.appendChild(block);
   }
   if(!result.reports?.length)el.textContent='Deye не повернув даних про інвертор.';
@@ -1654,8 +1654,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_f86f2bd0';
-const VV_VERSION='v0.3.32';
+const VV_BUILD='VVHASH_8adce6c5';
+const VV_VERSION='v0.3.33';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
@@ -1756,13 +1756,25 @@ window.addEventListener('pagehide',vvDraftSave);
 let vvInboxItems=[];
 // Inbox reads the same IndexedDB store as the push service worker, without message loops.
 async function vvInboxCall(action='list',id){
+ const reg=await navigator.serviceWorker.ready;
+ const worker=reg.active||navigator.serviceWorker.controller;
+ if(worker){
+  const result=await new Promise((resolve,reject)=>{
+   const channel=new MessageChannel();
+   const timeout=setTimeout(()=>{channel.port1.close();reject(Error('Сервіс сповіщень не відповів'))},12000);
+   channel.port1.onmessage=e=>{clearTimeout(timeout);channel.port1.close();resolve(e.data)};
+   try{worker.postMessage({type:'inbox',action,id},[channel.port2])}catch(e){clearTimeout(timeout);channel.port1.close();reject(e)}
+  });
+  if(!result?.ok)throw Error(result?.error||'Не вдалося виконати дію зі сповіщеннями');
+  return Array.isArray(result.items)?result.items:[];
+ }
  return new Promise((resolve,reject)=>{
   const req=indexedDB.open('vv-inbox-v1',1);
   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('messages'))req.result.createObjectStore('messages',{keyPath:'id'})};
   req.onerror=()=>reject(req.error||Error('Не вдалося відкрити повідомлення'));
   req.onsuccess=()=>{
-   const db=req.result;
-   const tx=db.transaction('messages',action==='list'?'readonly':'readwrite');
+   const db=req.result;let tx;
+   try{tx=db.transaction('messages',action==='list'?'readonly':'readwrite')}catch(e){db.close();reject(e);return}
    const store=tx.objectStore('messages');
    if(action==='delete-all')store.clear();
    if(action==='delete-one')store.delete(id);
@@ -1772,7 +1784,7 @@ async function vvInboxCall(action='list',id){
    tx.oncomplete=()=>{
     const read=db.transaction('messages','readonly').objectStore('messages').getAll();
     read.onsuccess=()=>{db.close();resolve(read.result.sort((a,b)=>b.time-a.time))};
-    read.onerror=()=>{db.close();reject(read.error)}
+    read.onerror=()=>{db.close();reject(read.error)};
    };
   };
  })
@@ -1828,6 +1840,6 @@ document.addEventListener('click',e=>{const panel=document.getElementById('vv-ro
 document.addEventListener('click',e=>{const el=e.target.closest?.('[data-vv-inbox-close]');if(el){e.preventDefault();vvInboxClose()}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){vvInboxClose();const p=document.getElementById('vv-account-popover');if(p)p.hidden=true}});
 async function vvInboxAction(action,id){try{vvInboxItems=await vvInboxCall(action,id);vvInboxRender()}catch(e){console.error('Inbox action',e);const list=document.getElementById('vv-inbox-list');if(list)list.insertAdjacentText('afterbegin','Помилка: '+e.message+' ')}}
-function vvInboxDeleteAll(){if(!vvInboxItems.length||document.getElementById('vv-inbox-confirm'))return;const overlay=document.createElement('div');overlay.id='vv-inbox-confirm';overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0009;display:grid;place-items:center;padding:20px';overlay.innerHTML='<section role="alertdialog" aria-modal="true" aria-labelledby="vv-confirm-title" style="width:100%;max-width:360px;background:#18191d;color:#fff;border:1px solid #444;border-radius:20px;padding:22px;box-shadow:0 16px 60px #0008"><h3 id="vv-confirm-title" style="margin:0 0 12px">Видалити всі сповіщення?</h3><p style="color:#aaa;margin:0 0 22px">Цю дію неможливо скасувати.</p><div style="display:flex;gap:10px"><button type="button" style="flex:1" data-cancel>Скасувати</button><button type="button" style="flex:1;background:#a82e36;color:white;border:0" data-delete>Видалити</button></div></section>';document.body.append(overlay);overlay.onclick=e=>{if(e.target===overlay||e.target.closest('[data-cancel]'))overlay.remove();else if(e.target.closest('[data-delete]')){overlay.remove();vvInboxAction('delete-all')}};overlay.querySelector('[data-cancel]').focus()}
-if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='inbox-open')vvInboxOpen()});window.addEventListener('load',()=>setTimeout(vvInboxRefresh,1500));document.addEventListener('visibilitychange',()=>{if(!document.hidden)vvInboxRefresh()})}
+function vvInboxDeleteAll(){if(document.getElementById('vv-inbox-confirm'))return;const overlay=document.createElement('div');overlay.id='vv-inbox-confirm';overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0009;display:grid;place-items:center;padding:20px';overlay.innerHTML='<section role="alertdialog" aria-modal="true" aria-labelledby="vv-confirm-title" style="width:100%;max-width:360px;background:#18191d;color:#fff;border:1px solid #444;border-radius:20px;padding:22px;box-shadow:0 16px 60px #0008"><h3 id="vv-confirm-title" style="margin:0 0 12px">Видалити всі сповіщення?</h3><p style="color:#aaa;margin:0 0 22px">Цю дію неможливо скасувати.</p><div style="display:flex;gap:10px"><button type="button" style="flex:1" data-cancel>Скасувати</button><button type="button" style="flex:1;background:#a82e36;color:white;border:0" data-delete>Видалити</button></div></section>';document.body.append(overlay);overlay.onclick=e=>{if(e.target===overlay||e.target.closest('[data-cancel]'))overlay.remove();else if(e.target.closest('[data-delete]')){overlay.remove();vvInboxAction('delete-all')}};overlay.querySelector('[data-cancel]').focus()}
+if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='inbox-open')vvInboxOpen();else if(e.data?.type==='inbox-update')vvInboxRefresh()});window.addEventListener('load',()=>setTimeout(vvInboxRefresh,1500));document.addEventListener('visibilitychange',()=>{if(!document.hidden)vvInboxRefresh()})}
 </script></body></html>
