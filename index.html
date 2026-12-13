@@ -1152,12 +1152,10 @@ async function vvDeyeReadProtection(id){
    const block=document.createElement('div');block.style.cssText='padding:7px 0;border-top:1px solid #444';
    if(report.error){block.textContent='Інвертор: '+report.error;el.appendChild(block);continue;}
    const values=Object.entries(report.protectionCandidates||{});
-   if(report.protectionAvailable&&values.length){
-    block.textContent='IP Protection: '+values.map(([k,v])=>k+': '+String(v)).join(' · ');
+   if(values.length){
+    block.textContent='Параметри захисту: '+values.map(([k,v])=>k+': '+String(v)).join(' · ');
    }else{
-    const model=report.productId?' · модель: '+report.productId:'';
-    const serial=report.deviceSn?' · SN: '+report.deviceSn:'';
-    block.textContent='IP Protection не доступний через dynamicControl/read'+model+serial+'. Отримані лише параметри: '+((report.configKeys||[]).join(', ')||'немає').+'. Для читання HV/LV потрібна таблиця Modbus регістрів саме цієї моделі Deye. Налаштування не змінювалися.';
+    block.textContent='IP Protection не повернувся. Deye повернув параметри: '+((report.configKeys||[]).join(', ')||'список порожній');
    }
    el.appendChild(block);
   }
@@ -1634,8 +1632,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_09759ca3';
-const VV_VERSION='v0.3.24';
+const VV_BUILD='VVHASH_1241d272';
+const VV_VERSION='v0.3.25';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
