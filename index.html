@@ -1182,7 +1182,7 @@ async function vvDeyeReadProtection(id){
    el.appendChild(block);
   }
   if(!result.reports?.length)el.textContent='Deye не повернув даних про інвертор.';
-  const stamp=document.createElement('div');stamp.className='note';stamp.textContent='Перевірено: '+vvDeyeTimestamp(result.checkedAt);el.appendChild(stamp);
+  const stamp=document.createElement('div');stamp.className='note';stamp.textContent='Перевірено: '+vvDeyeTimestamp(result.checkedAt)+' · оброблено '+(result.processedDeviceCount||0)+' із '+(result.deviceCount||0)+' інверторів';el.appendChild(stamp);
  }catch(e){el.textContent='Помилка читання: '+(e.message||e)}
 }
 async function vvDeyeFetchAlerts(id,notify=false){
@@ -1654,8 +1654,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_8adce6c5';
-const VV_VERSION='v0.3.33';
+const VV_BUILD='VVHASH_a3ba8b0e';
+const VV_VERSION='v0.3.34';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
