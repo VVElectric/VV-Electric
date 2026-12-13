@@ -1105,10 +1105,11 @@ const arr=vvDeyeData.filter(x=>(vvDeyeFilter==='all'||vvDeyeStatus(x)===vvDeyeFi
 .sort((a,b)=>Number(!!pins[String(b.id)])-Number(!!pins[String(a.id)])||String(a.name||'').localeCompare(String(b.name||''),'uk',{sensitivity:'base',numeric:true})||String(a.id).localeCompare(String(b.id),'uk',{numeric:true}));
 const metric=(x,keys,unit)=>vvDeyeMetric(x,keys,unit);
 const gridLabel=x=>{const v=x.gridStatus;if(v===true||v===1||/^(ON|ONLINE|PRESENT|CONNECTED|NORMAL|GRID_ON|AVAILABLE)$/i.test(String(v)))return '🟢 Є мережа';if(v===false||v===0||/^(OFF|OFFLINE|ABSENT|DISCONNECTED|GRID_OFF|UNAVAILABLE)$/i.test(String(v)))return '🔴 Немає мережі';return '⚪ Немає даних мережі'};
+const voltageLabel=x=>{const entries=['L1','L2','L3','L1L2','L2L3','L3L1'].filter(k=>x.gridVoltages?.[k]!=null&&Number.isFinite(Number(x.gridVoltages[k]))).map(k=>[k.replace(/^(L[123])(L[123])$/,'$1–$2'),Number(x.gridVoltages[k])]);if(!entries.length)return '⚡ Напруга: немає даних';const text=entries.map(([k,v])=>k+': '+v.toLocaleString('uk-UA',{maximumFractionDigits:1})+' В').join(' · ');return (String(x.gridStatus).toUpperCase()==='OFF'?'🔴 GRID без мережі · показник: ':'⚡ ')+text};
 root.innerHTML=(vvDeyeAlertQueue.length?`<div class="panel"><b>Зміни зв’язку:</b><p>${vvDeyeAlertQueue.map(esc).join('<br>')}</p><button onclick="vvDeyeAlertQueue=[];vvDeyeRender()">Закрити</button></div>`:'')+
 (arr.length?arr.map(x=>{
 const id=String(x.id),settings=w[id]===true?{link:true}:w[id]||{};
-return `<details data-deye-id="${esc(id)}" class="panel" style="margin:10px 0;padding:14px"><summary style="cursor:pointer"><b>${esc(x.name||'Без назви')}</b> · ${vvDeyeStatus(x)==='online'?'🟢 На зв’язку':vvDeyeStatus(x)==='offline'?'🔴 Без зв’язку':vvDeyeStatus(x)==='no_device'?'⚪ Без пристрою':'⚪ Невідомо'} · ${gridLabel(x)}</summary>
+return `<details data-deye-id="${esc(id)}" class="panel" style="margin:10px 0;padding:14px"><summary style="cursor:pointer"><b>${esc(x.name||'Без назви')}</b> · ${vvDeyeStatus(x)==='online'?'🟢 На зв’язку':vvDeyeStatus(x)==='offline'?'🔴 Без зв’язку':vvDeyeStatus(x)==='no_device'?'⚪ Без пристрою':'⚪ Невідомо'} · ${gridLabel(x)}<div class="note" style="margin-top:4px">${esc(voltageLabel(x))}</div></summary>
 <div class="note">${esc(x.location||'')} · ID ${esc(id)}${x.serialNumber?' · SN '+esc(x.serialNumber):''}</div><div class="note" style="margin-top:7px">🕒 Останні дані: ${esc(vvDeyeTimestamp(x.telemetryAt))}<div>🔄 Інтервал передачі: ${Number(x.telemetryIntervalSeconds)>0&&Number.isFinite(Number(x.telemetryIntervalSeconds))?'≈'+Math.round(Number(x.telemetryIntervalSeconds)/6)/10+' хв (оцінка)':x.telemetryCadence==='1min'?'≈1 хв (оцінка)':x.telemetryCadence==='5min'?'≈5 хв (оцінка)':'невідомо'}</div><div>⏱️ Затримка даних: ${vvDeyeAgeLabel(x.telemetryAt)}${x.telemetryStale?' · ⚠️ Дані застаріли':''}</div></div>
 <button type="button" style="margin-top:10px" onclick="vvDeyePin('${id}')">${pins[id]?'📌 Відкріпити станцію':'📌 Закріпити станцію'}</button>
 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0">
@@ -1600,8 +1601,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_f1abcf7c';
-const VV_VERSION='v0.3.21';
+const VV_BUILD='VVHASH_053eb46b';
+const VV_VERSION='v0.3.22';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
