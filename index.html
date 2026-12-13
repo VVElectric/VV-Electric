@@ -1076,7 +1076,7 @@ async function vvDeyeEnableNotifications(){
 }
 function vvDeyeNotifyChanges(oldStations,newStations){if(!oldStations.length)return;const old=new Map(oldStations.map(x=>[String(x.id),vvDeyeStatus(x)])),watch=vvDeyeWatches();for(const x of newStations){const id=String(x.id),before=old.get(id),now=vvDeyeStatus(x);if((watch[id]===true||watch[id]?.link)&&before&&before!==now&&['online','offline'].includes(now)){const message=`${x.name||id}: ${now==='online'?'зв’язок відновлено':'зв’язок втрачено'}`;if('Notification' in window&&Notification.permission==='granted'){try{new Notification('DEYE · '+message)}catch{}}else{vvDeyeAlertQueue.push(message)}}}}
 let vvDeyeAlertQueue=[];
-function vvVoltageJournalPage(){if(vvRole!=='admin')return '<div class="panel">Доступ лише адміністратору</div>';return '<div class="panel"><h2>Журнал напруги</h2><p class="note">Серверний журнал відхилень напруги. Межі беруться з телеметрії інвертора, якщо Deye їх передає. Push для цих подій не надсилаються.</p><input id="vv-voltage-search" placeholder="Адреса, назва, серійний номер або ID" oninput="vvVoltageJournalRender()" style="width:100%"><button onclick="vvVoltageJournalRender()">Оновити журнал</button><div id="vv-voltage-results"></div></div>'}
+function vvVoltageJournalPage(){if(vvRole!=='admin')return '<div class="panel">Доступ лише адміністратору</div>';return '<div class="panel"><h2>Журнал напруги</h2><p class="note">Серверний журнал відхилень напруги. Єдині контрольні межі для всіх інверторів: 165–255 В. Push для цих подій не надсилаються.</p><input id="vv-voltage-search" placeholder="Адреса, назва, серійний номер або ID" oninput="vvVoltageJournalRender()" style="width:100%"><button onclick="vvVoltageJournalRender()">Оновити журнал</button><div id="vv-voltage-results"></div></div>'}
 let vvVoltageJournalBusy=false;
 async function vvVoltageJournalRender(){
  const root=document.getElementById('vv-voltage-results');if(!root||vvVoltageJournalBusy)return;
@@ -1117,7 +1117,7 @@ return `<details data-deye-id="${esc(id)}" class="panel" style="margin:10px 0;pa
 <div>☀️ Сонце<br><b>${metric(x,['generationPower','generationPowerR'],' W')}</b></div>
 <div>☀️ За сьогодні<br><b>${metric(x,['generationToday'],' кВт·год')}</b></div>
 <div>☀️ За весь час<br><b>${metric(x,['generationTotal'],' кВт·год')}</b></div>
-<div>🏠 Будинок<br><b>${metric(x,['loadPower'],' W')}</b></div><div style="grid-column:1/-1">⚡ Напруга входу GRID<br><b>${['L1','L2','L3','L1L2','L2L3','L3L1'].filter(k=>x.gridVoltages?.[k]!=null&&Number.isFinite(Number(x.gridVoltages[k]))).map(k=>k.replace(/^(L[123])(L[123])$/,'$1–$2')+': '+Number(x.gridVoltages[k]).toLocaleString('uk-UA',{maximumFractionDigits:1})+' В').join(' · ')||'Немає даних від Deye'}</b>${x.gridVoltageAt?'<div class="note">Оновлено: '+esc(vvDeyeTimestamp(x.gridVoltageAt))+'</div>':''}${x.gridVoltageLimits?.min!=null&&x.gridVoltageLimits?.max!=null?'<div class="note">Межі Deye: '+esc(x.gridVoltageLimits.min)+'–'+esc(x.gridVoltageLimits.max)+' В</div>':'<div class="note">Межі захисту: Deye не передав</div>'}</div>
+<div>🏠 Будинок<br><b>${metric(x,['loadPower'],' W')}</b></div><div style="grid-column:1/-1">⚡ Напруга входу GRID<br><b>${['L1','L2','L3','L1L2','L2L3','L3L1'].filter(k=>x.gridVoltages?.[k]!=null&&Number.isFinite(Number(x.gridVoltages[k]))).map(k=>k.replace(/^(L[123])(L[123])$/,'$1–$2')+': '+Number(x.gridVoltages[k]).toLocaleString('uk-UA',{maximumFractionDigits:1})+' В').join(' · ')||'Немає даних від Deye'}</b>${x.gridVoltageAt?'<div class="note">Оновлено: '+esc(vvDeyeTimestamp(x.gridVoltageAt))+'</div>':''}'<div class="note">Контрольні межі VV-Electric: 165–255 В</div>'</div>
 <div style="grid-column:1/-1;margin-top:8px"><button type="button" onclick="vvDeyeReadProtection('${id}')">Перевірити параметри захисту в Deye</button><div id="vv-deye-protection-${id}" class="note" style="margin-top:7px">Зчитування лише для перегляду — налаштування інвертора не змінюються.</div></div>
 <div>⚡ Мережа<br><b>${metric(x,['gridPower'],' W')}</b><div class="note">${gridLabel(x)}</div></div>
 </div>
@@ -1632,11 +1632,11 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_9e051b81';
-const VV_VERSION='v0.3.35';
+const VV_BUILD='VVHASH_7354ec60';
+const VV_VERSION='v0.3.36';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
- html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_9e051b81');
+ html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_7354ec60');
  let h=2166136261;
  for(let i=0;i<html.length;i++)h=Math.imul(h^html.charCodeAt(i),16777619);
  return (h>>>0).toString(16).padStart(8,'0');
