@@ -1632,11 +1632,11 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_a3ba8b0e';
-const VV_VERSION='v0.3.34';
+const VV_BUILD='VVHASH_9e051b81';
+const VV_VERSION='v0.3.35';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
- html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
+ html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_9e051b81');
  let h=2166136261;
  for(let i=0;i<html.length;i++)h=Math.imul(h^html.charCodeAt(i),16777619);
  return (h>>>0).toString(16).padStart(8,'0');
