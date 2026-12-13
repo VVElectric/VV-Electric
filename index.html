@@ -1153,32 +1153,10 @@ async function vvDeyeReadProtection(id){
    const identity=[report.exactModel,report.productFamily,report.phaseCount?report.phaseCount+' фази':null,report.productId?'productId '+report.productId:null].filter(Boolean).join(' · ');
    const head=document.createElement('div');head.style.cssText='font-weight:600;margin-bottom:4px';head.textContent=(identity||'Модель не визначена')+(report.deviceSn?' · SN '+report.deviceSn:'');block.appendChild(head);
    if(report.error){const detail=document.createElement('div');detail.textContent='Помилка читання: '+report.error;block.appendChild(detail);el.appendChild(block);continue;}
-   const mp=report.measurePointInfo||{};
-   const mpLine=document.createElement('div');mpLine.className='note';
-   if(mp.available){
-    const matches=Array.isArray(mp.identityKeys)?mp.identityKeys:[];
-    mpLine.textContent='Додаткова перевірка Deye: '+(Array.isArray(mp.keys)?mp.keys.length:0)+' вимірюваних точок'+(matches.length?'; можливі ідентифікаційні поля: '+matches.join(', '):'; точного номера моделі або IP Protection серед назв точок немає');
-   }else if(mp.error){mpLine.textContent='Додаткова перевірка точок Deye недоступна: '+mp.error;}
-   block.appendChild(mpLine);
-   const liveIdentity=report.liveIdentity||{};
-   const liveEntries=Object.entries(liveIdentity);
-   if(liveEntries.length){
-    const liveLine=document.createElement('div');liveLine.className='note';
-    liveLine.textContent='Фактичні дані інвертора: '+liveEntries.map(([k,v])=>k+': '+(v&&typeof v==='object'?(v.value??'—')+(v.unit?' '+v.unit:''):String(v))).join(' · ');
-    block.appendChild(liveLine);
-   }else{
-    const liveLine=document.createElement('div');liveLine.className='note';
-    liveLine.textContent='Фактичні значення RatedPower / ProtocolVersion / LithiumBatteryVersionNumber не повернуті Deye або телеметрія недоступна.';
-    block.appendChild(liveLine);
-   }
    const limits=report.gridSet2NormalConnect||{};
-   const limitLine=document.createElement('div');
-   limitLine.textContent='Grid Set2 · Normal connect · Low voltage (MIN): '+(limits.min!=null?limits.min+' В':'не зчитано')+' · High voltage (MAX): '+(limits.max!=null?limits.max+' В':'не зчитано');
+   const limitLine=document.createElement('div');limitLine.className='note';
+   limitLine.textContent='Grid Set2 · MIN: '+(limits.min!=null?limits.min+' В':'—')+' · MAX: '+(limits.max!=null?limits.max+' В':'—');
    block.appendChild(limitLine);
-   if(!limits.available){
-    const detail=document.createElement('div');detail.className='note';detail.textContent='Автовизначення охоплює всі інвертори станції незалежно від потужності; фази визначаються за productId, моделлю та телеметрією. Стандартний Deye Cloud API поки не повертає Grid Set2 Normal connect. Межі не підставляються, налаштування інвертора не змінювалися.';block.appendChild(detail);
-   }
-   const status=document.createElement('div');status.className='note';status.textContent=report.ratedPowerW?'Потужність: '+(report.ratedPowerW/1000).toLocaleString('uk-UA',{maximumFractionDigits:2})+' кВт · визначення: '+(report.identificationStatus==='exact-model'?'точна модель':report.identificationStatus==='family-only'?'сімейство productId':report.identificationStatus==='auto-detected'?'автоматично за телеметрією':'невідомо')+(report.phaseSource?' · фази: '+report.phaseSource:''):'Потужність не зчитана з телеметрії · ідентифікація: '+(report.identificationStatus||'невідомо');block.appendChild(status);
    el.appendChild(block);
   }
   if(!result.reports?.length)el.textContent='Deye не повернув даних про інвертор.';
