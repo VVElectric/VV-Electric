@@ -1178,13 +1178,13 @@ async function vvDeyeReadProtection(id){
    }
    const limits=report.ipProtectionLimits||{};
    const limitLine=document.createElement('div');
-   limitLine.textContent='IP Protection · Нижня межа: '+(limits.lower!=null?limits.lower+' В':'не зчитано')+' · Верхня межа: '+(limits.upper!=null?limits.upper+' В':'не зчитано');
+   limitLine.textContent='Grid Set2 · Normal connect · Low voltage (MIN): '+(limits.lower!=null?limits.lower+' В':'не зчитано')+' · High voltage (MAX): '+(limits.upper!=null?limits.upper+' В':'не зчитано');
    block.appendChild(limitLine);
    if(limits.lowerConflict||limits.upperConflict){
     const conflict=document.createElement('div');conflict.className='note';conflict.textContent='Deye повернув різні значення для окремих параметрів. Єдину межу не обрано, щоб не втратити точність.';block.appendChild(conflict);
    }
    if(!limits.available){
-    const detail=document.createElement('div');detail.className='note';detail.textContent='Значення меж ще недоступні через поточний Deye Cloud API. Потрібен підтверджений запит читання Grid Setting для цієї моделі. Налаштування інвертора не змінювалися. Отримані параметри: '+((report.configKeys||[]).join(', ')||'список порожній');block.appendChild(detail);
+    const detail=document.createElement('div');detail.className='note';detail.textContent='Потрібне читання Grid Setting → Connect (Grid Set2) → Normal connect. Публічний Deye Cloud API поки не повертає ці поля через наявний dynamicControl read; customControl не викликається без підтвердженої карти команд саме цієї моделі. Налаштування інвертора не змінювалися. Отримані параметри: '+((report.configKeys||[]).join(', ')||'список порожній');block.appendChild(detail);
    }
    const status=document.createElement('div');status.className='note';status.textContent=report.identificationStatus==='family-only'?'Deye передав лише сімейство пристрою, без точної моделі.':'Точна модель відсутня у відповіді Deye.';block.appendChild(status);
    el.appendChild(block);
@@ -1662,8 +1662,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_df82f3b8';
-const VV_VERSION='v0.3.30';
+const VV_BUILD='VVHASH_6c4cd7ed';
+const VV_VERSION='v0.3.31';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_00000000');
