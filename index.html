@@ -1516,10 +1516,18 @@ async function vvTeam(action,values={},authenticated=true){
  const data=await res.json();if(!res.ok)throw Error(data.error||'Помилка сервера');return data;
 }
 async function vvAuthSubmit(e){
- e.preventDefault();const username=vvEl('vv-email').value.trim().toLowerCase(),password=vvEl('vv-password').value;
- vvEl('vv-auth-msg').textContent='Перевіряю…';
- try{const data=await vvTeam('login',{username,password},false);const {error}=await vvClient.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});if(error)throw error;vvEl('vv-password').value='';}
- catch(error){vvEl('vv-auth-msg').textContent=error.message;}
+ e.preventDefault();const form=vvEl('vv-auth')?.querySelector('button[type="submit"]');if(form)form.disabled=true;
+ const username=vvEl('vv-email').value.trim().toLowerCase(),password=vvEl('vv-password').value;
+ const msg=vvEl('vv-auth-msg');if(msg)msg.textContent='Перевіряю облікові дані…';
+ try{
+  if(!/^[a-z0-9_.-]{3,32}$/.test(username)||!password)throw Error('Перевір логін і пароль');
+  // Authenticate directly with Supabase Auth. Avoid the extra vv-team token exchange + setSession,
+  // which can leave iOS WebKit waiting on the auth storage lock after app startup.
+  const {data,error}=await vvClient.auth.signInWithPassword({email:username+'@users.vvelectric.invalid',password});
+  if(error)throw error;if(!data?.session||!data?.user)throw Error('Сервер не повернув активну сесію');
+  vvEl('vv-password').value='';if(msg)msg.textContent='Вхід успішний. Завантажую кабінет…';
+ }catch(error){if(msg)msg.textContent=error?.message||'Не вдалося увійти';}
+ finally{if(form)form.disabled=false;}
 }
 async function vvLogout(){if(vvOfflinePending||vvOfflineConflict||vvDirty||vvSaving){alert('Дочекайтеся завершення синхронізації');return;}vvStopPresence();if(vvHeartbeatTimer){clearInterval(vvHeartbeatTimer);vvHeartbeatTimer=null;}vvRosterLoaded=false;vvMembers=[];vvRenderPresenceRoster();await vvClient.auth.signOut();vvUser=null;vvRole=null;vvReady=false;vvLock(true);}
 async function vvLoad(){
@@ -1801,8 +1809,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_e8c4a91b';
-const VV_VERSION='v0.3.48';
+const VV_BUILD='VVHASH_9b7c4e21';
+const VV_VERSION='v0.3.49';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_7354ec60');
