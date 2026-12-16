@@ -1,4 +1,4 @@
-<!doctype html><html lang="uk"><head><link rel="icon" type="image/png" href="./vv-electric-icon.png?v=27"><link rel="shortcut icon" href="./vv-electric-favicon.ico?v=27"><link rel="apple-touch-icon" href="./vv-electric-apple-touch-icon.png?v=27"><meta charset="utf-8"><meta name="theme-color" content="#151515"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="VV Electric"><link rel="manifest" href="./manifest.webmanifest?v=38"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>VV Electric — КП та склад</title><style>
+<!doctype html><html lang="uk"><head><link rel="icon" type="image/png" href="./vv-electric-icon.png?v=27"><link rel="shortcut icon" href="./vv-electric-favicon.ico?v=27"><link rel="apple-touch-icon" href="./vv-electric-apple-touch-icon.png?v=27"><meta charset="utf-8"><meta name="theme-color" content="#151515"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="VV Electric"><link rel="manifest" href="./manifest.webmanifest?v=39"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>VV Electric — КП та склад</title><style>
 :root{font-family:Inter,system-ui,-apple-system,Arial,sans-serif;color:#e7edf8;background:#0b1220}*{box-sizing:border-box}body{margin:0}header{padding:22px 32px;background:#111c30;border-bottom:1px solid #26354a;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:22px;margin:0}small,.muted{color:#9aaac1}.shell{max-width:1350px;margin:auto;padding:22px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}button{border:1px solid #3a4b63;background:#1b2a40;color:#e7edf8;padding:10px 14px;border-radius:9px;cursor:pointer;font-weight:600}button:hover{background:#293e5c}button.primary,nav button.active{background:#2975ed;border-color:#2975ed;color:white}button.danger{border-color:#a94452;color:#ffb6c0}.panel{background:#131f32;border:1px solid #2b3a50;border-radius:14px;padding:18px;margin-bottom:16px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:14px}h2{font-size:19px;margin:0 0 12px}input,select{background:#0d1728;color:#edf3fc;border:1px solid #41516a;padding:9px;border-radius:8px;min-width:0}input[type=number]{width:110px}input[type=text]{width:100%}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 8px;text-align:left;border-bottom:1px solid #293a50;white-space:nowrap}th{color:#aebdd1;font-size:12px}td.name{white-space:normal;min-width:230px}.grouphead td{background:#213957;color:#eaf2ff;font-weight:800;padding-top:16px;padding-bottom:16px}.subtotal td{color:#a7c5f5;font-weight:700}.pill{display:inline-block;background:#253c56;border-radius:30px;padding:4px 9px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}.stat{background:#15263d;padding:16px;border-radius:12px;border:1px solid #2b3a50}.stat strong{display:block;font-size:24px;margin-top:8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.field label{color:#aabbd0;font-size:12px}.field input,.field select{width:100%}.right{text-align:right}.actions{display:flex;gap:8px;flex-wrap:wrap}.note{color:#a7b7cd;line-height:1.5}.hidden{display:none}.editgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.modalshade{position:fixed;inset:0;background:#020712cc;display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}.modal{background:#17263c;border:1px solid #4c6382;border-radius:16px;padding:22px;width:min(720px,100%);max-height:92vh;overflow:auto}.picker-list{max-height:55vh;overflow:auto;border:1px solid #34465e;border-radius:10px;margin:12px 0}.picker-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #304058}.picker-row:last-child{border-bottom:0}.picker-count{min-width:26px;text-align:center;color:#9ee3b2}.picker-row button{min-width:38px}.picker-controls{display:flex;align-items:center;gap:8px}.hint{font-size:12px;color:#aabbd0}.tiny{padding:6px 9px;font-size:12px}.field input[type=number]{width:100%}.status{color:#9ee3b2}.warn{color:#ffc484}@media print{header,nav,.no-print,.actions,button{display:none!important}body{background:white;color:black}.panel{background:white;border:0;color:black}.shell{padding:0}input,select{border:0;color:black;background:white}table th,table td{color:black;border-color:#ddd}}
 
 /* VV Electric v10 — graphite and gold */
@@ -1537,12 +1537,49 @@ async function vvPoll(){
  finally{vvPollBusy=false}
 }
 async function vvRefresh(){if(vvOfflinePending||vvOfflineConflict){vvAlert('Спочатку синхронізуйте локальні зміни або експортуйте резервну копію.');return;}if(vvRole==='manager')return vvManagerRefresh();if(vvSaving||vvDirty||vvBlocked){alert('Є незбережені зміни. Спочатку експортуйте резервну копію.');return;}await vvLoad()}
+let vvAuthLoadPromise=null;
+function vvLoadOnce(){
+ if(vvAuthLoadPromise)return vvAuthLoadPromise;
+ vvAuthLoadPromise=vvLoad().finally(()=>{vvAuthLoadPromise=null;});
+ return vvAuthLoadPromise;
+}
+function vvAuthLoadError(error){
+ const message=String(error?.message||error||'Невідома помилка');
+ vvLock(true);vvStatus('Помилка підключення до бази: '+message,true);
+ vvEl('vv-auth-msg').textContent='Не вдалося відкрити базу: '+message;
+}
 async function cloudBoot(){
- vvLock(true);vvStatus('Підключення…');
- vvClient.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){vvStopPresence();if(vvHeartbeatTimer){clearInterval(vvHeartbeatTimer);vvHeartbeatTimer=null;}vvUser=null;vvRole=null;vvReady=false;vvLock(true);return;}if(session?.user&&(!vvUser||vvUser.id!==session.user.id)){vvUser=session.user;vvLoad().catch(e=>{vvLock(true);vvEl('vv-auth-msg').textContent='Помилка бази: '+e.message;});}});
- const {data,error}=await vvClient.auth.getSession();if(error){vvEl('vv-auth-msg').textContent=error.message;return;}
- if(data.session?.user){vvUser=data.session.user;await vvLoad().catch(e=>vvEl('vv-auth-msg').textContent=e.message)}
- setInterval(vvPoll,5000);
+ vvLock(true);vvStatus('Перевірка підключення…',true);
+ // Never call Supabase methods from inside onAuthStateChange: defer all work
+ // until after the auth callback returns to avoid auth-lock deadlocks.
+ vvClient.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_OUT'){
+   setTimeout(()=>{
+    vvStopPresence();
+    if(vvHeartbeatTimer){clearInterval(vvHeartbeatTimer);vvHeartbeatTimer=null;}
+    vvUser=null;vvRole=null;vvReady=false;vvLock(true);vvStatus('');
+   },0);
+   return;
+  }
+  if(session?.user){
+   setTimeout(()=>{
+    if(vvUser?.id===session.user.id&&(vvReady||vvRole))return;
+    vvUser=session.user;
+    vvLoadOnce().catch(vvAuthLoadError);
+   },0);
+  }
+ });
+ try{
+  const {data,error}=await vvClient.auth.getSession();
+  if(error)throw error;
+  if(data.session?.user){
+   vvUser=data.session.user;
+   await vvLoadOnce();
+  }else{
+   vvUser=null;vvRole=null;vvStatus('');
+  }
+  setInterval(vvPoll,5000);
+ }catch(error){vvAuthLoadError(error);}
 }
 
 window.addEventListener('error',e=>{const x=document.getElementById('vv-cloud-status');if(x){x.textContent='Помилка інтерфейсу: '+e.message;x.style.color='#ff9999'};console.error(e.error)});
@@ -1642,8 +1679,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_64046927';
-const VV_VERSION='v0.3.38';
+const VV_BUILD='VVHASH_8a48023d';
+const VV_VERSION='v0.3.39';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_7354ec60');
