@@ -1737,7 +1737,7 @@ cloudBoot();</script><script>
 </script><script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=52', {updateViaCache:'none'})
+    navigator.serviceWorker.register('./sw.js?v=53', {updateViaCache:'none'})
       .then(reg => {
         reg.update().catch(() => {});
         document.addEventListener('visibilitychange', () => {
@@ -1830,7 +1830,7 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 
 // VV Electric build fingerprint; generated from published HTML during release.
 const VV_BUILD='VVHASH_06db3b0c';
-const VV_VERSION='v0.3.52';
+const VV_VERSION='v0.3.53';
 const vvStartupStatus=document.getElementById('vv-cloud-status');if(vvStartupStatus)vvStartupStatus.textContent='Запуск VV Electric '+VV_VERSION+'…';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
