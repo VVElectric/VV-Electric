@@ -1523,8 +1523,10 @@ async function vvAuthSubmit(e){
   if(!/^[a-z0-9_.-]{3,32}$/.test(username)||!password)throw Error('Перевір логін і пароль');
   // Authenticate directly with Supabase Auth. Avoid the extra vv-team token exchange + setSession,
   // which can leave iOS WebKit waiting on the auth storage lock after app startup.
-  const {data,error}=await vvClient.auth.signInWithPassword({email:username+'@users.vvelectric.invalid',password});
-  if(error)throw error;if(!data?.session||!data?.user)throw Error('Сервер не повернув активну сесію');
+  const login=await vvTeam('login',{username,password},false);
+  if(!login?.email)throw Error('Сервер не повернув адресу облікового запису');
+  const {data,error}=await vvClient.auth.signInWithPassword({email:login.email,password});
+  if(error)throw error;if(!data?.session||!data?.user)throw Error('Supabase не повернув активну сесію');
   vvEl('vv-password').value='';if(msg)msg.textContent='Вхід успішний. Завантажую кабінет…';
  }catch(error){if(msg)msg.textContent=error?.message||'Не вдалося увійти';}
  finally{if(form)form.disabled=false;}
@@ -1809,8 +1811,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_9b7c4e21';
-const VV_VERSION='v0.3.49';
+const VV_BUILD='VVHASH_c61a7f32';
+const VV_VERSION='v0.3.50';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
  html=html.replace(/VVHASH_[0-9a-f]{8}/g,'VVHASH_7354ec60');
