@@ -293,7 +293,7 @@ const seed=[{"id": 1, "name": "Сонячна панель TN Solar 635WT", "cos
 const fresh=()=>({products:seed,rate:initialRate,quotes:[],moves:[],nextQuote:1,categoryMarkups:{'Панелі':7,'DEYE':11,'Кріплення':47.7,'Інше':45}});
 let db=fresh();let tab='dashboard',search='',quoteItems=[],editQuote=null,pickerSelected={},productStockFilter='all';
 function save(){if(vvRole==='admin'){vvOfflinePending=true;vvQueueLocalSave(true);vvOfflineUI();}cloudSave(); }const money=n=>(+n||0).toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₴';const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const get=id=>db.products.find(p=>p.id===+id);const base=p=>p.cost*(p.currency==='USD'?db.rate:1);const sell=p=>base(p)*(1+p.markup/100);const stamp=()=>new Date().toLocaleString('uk-UA');const alpha=(a,b)=>a.name.localeCompare(b.name,'uk',{sensitivity:'base',numeric:true});const section=x=>x.type==='Товар'?'Матеріали':(x.type==='Доставка'||/достав|перевез|транспорт/i.test(x.name))?'Доставка':'Роботи';
-const tabs=[['dashboard','Огляд'],['products','Матеріали'],['services','Роботи / Доставка'],['stock','Склад'],['writeoffs','Списання'],['quotes','Комерційні'],['history','Історія'],['earnings','Облік коштів'],['debts','Борги'],['settings','Налаштування'],['deye','⚡ DEYE'],['voltageJournal','Журнал напруги']];
+const tabs=[['dashboard','Огляд'],['products','Матеріали'],['services','Роботи / Доставка'],['stock','Склад'],['calculator','Калькулятор'],['writeoffs','Списання'],['quotes','Комерційні'],['history','Історія'],['earnings','Облік коштів'],['debts','Борги'],['settings','Налаштування'],['deye','⚡ DEYE'],['voltageJournal','Журнал напруги']];
 function go(t){vvDraftSave();vvCloseMenu();tab=t;search='';const qe=document.getElementById('quoteeditor');if(qe)qe.innerHTML='';document.body.classList.remove('printing-quote');render()}function render(){document.body.classList.remove('printing-quote');document.getElementById('nav').innerHTML=tabs.filter(([id])=>!['deye','voltageJournal'].includes(id)||vvRole==='admin').map(([id,label])=>`<button class="${tab===id?'active':''}" onclick="go('${id}')">${label}</button>`).join('');document.getElementById('app').innerHTML=({dashboard,products,services,stock,writeoffs:vvWriteoffsPage,quotes,history,earnings,debts,settings,deye:vvDeyePage,voltageJournal:vvVoltageJournalPage})[tab]();if(tab==='settings'&&vvRole==='admin'){vvLoadMembers();vvStartMemberRefresh();}if(['deye','voltageJournal'].includes(tab)&&vvRole==='admin'){if(!vvDeyeOrganizations.length)vvDeyeOrganizationsLoad();else {vvDeyeOrgRender();if(tab==='voltageJournal'){vvVoltageJournalRender();vvDeyeLoad(true)}}}}
 
 function vvToggleMenu(){const open=!document.body.classList.contains('vv-menu-open');document.body.classList.toggle('vv-menu-open',open);document.querySelector('.vv-menu-toggle')?.setAttribute('aria-expanded',String(open))}
@@ -455,6 +455,43 @@ async function vvCashEntry(kind){
  db.cashLedger ||= [];
  db.cashLedger.push({id:crypto.randomUUID(),kind,amount:rounded,note:note.slice(0,500),date:stamp()});
  save();render();
+}
+
+
+function vvSolarCalcRead(){
+ const val=(id,def,min)=>{const el=document.getElementById(id);const n=Number(el?.value);return Number.isFinite(n)&&n>=min?n:def};
+ return {panelW:val('vvsc-panel-w',1.14,0.001),panelH:val('vvsc-panel-h',2.278,0.001),roofW:val('vvsc-roof-w',10,0.001),roofL:val('vvsc-roof-l',10,0.001),gap:val('vvsc-gap',2,0)/100,edge:val('vvsc-edge',0.1,0),overhang:val('vvsc-overhang',3,0)/100,bar:val('vvsc-bar',3,0.001),count:Math.floor(val('vvsc-count',10,1)),perRow:Math.floor(val('vvsc-per-row',5,1)),orientation:document.getElementById('vvsc-orientation')?.value||'auto'};
+}
+function vvSolarCalcFmt(n,d){return Number(n||0).toLocaleString('uk-UA',{minimumFractionDigits:d??2,maximumFractionDigits:d??2});}
+function vvSolarCalcProfile(rows,panelW,gap,overhang,bar){
+ let linear=0;for(const count of rows){if(count>0)linear+=2*(count*panelW+Math.max(0,count-1)*gap+2*overhang);}
+ const bars=Math.ceil((linear-1e-9)/bar);return {linear,bars,stock:bars*bar};
+}
+function vvSolarCalcLayout(pw,ph,rw,rl,gap,edge,overhang,bar,rotation){
+ const usableW=rw-2*edge,usableL=rl-2*edge;if(usableW<=0||usableL<=0)return null;
+ const cols=Math.floor((usableW+gap+1e-9)/(pw+gap)),rows=Math.floor((usableL+gap+1e-9)/(ph+gap));
+ if(cols<1||rows<1)return {count:0,cols:0,rows:0,rotation,profile:{linear:0,bars:0,stock:0}};
+ return {count:cols*rows,cols,rows,rotation,profile:vvSolarCalcProfile(Array(rows).fill(cols),pw,gap,overhang,bar)};
+}
+function vvSolarCalcResults(){
+ const x=vvSolarCalcRead(),manualRows=[];let left=x.count;
+ while(left>0){const q=Math.min(left,x.perRow);manualRows.push(q);left-=q;}
+ const manual=vvSolarCalcProfile(manualRows,x.panelW,x.gap,x.overhang,x.bar);
+ const rowText=manualRows.map((n,i)=>'ряд '+(i+1)+' — '+n+' пан.').join('; ');
+ const manualHtml='<div class="stats"><div class="stat">Панелей<strong>'+x.count+'</strong></div><div class="stat">Рядів<strong>'+manualRows.length+'</strong></div><div class="stat">Профіль загалом<strong>'+vvSolarCalcFmt(manual.linear)+' м</strong></div><div class="stat">Профіль до закупівлі<strong>'+manual.bars+' × '+vvSolarCalcFmt(x.bar)+' м = '+vvSolarCalcFmt(manual.stock)+' м</strong></div></div><p class="note">Розкладка: '+rowText+'. На кожен ряд враховано дві напрямні та виступ профілю з обох боків.</p>';
+ let layouts=[];
+ if(x.orientation==='auto'||x.orientation==='portrait')layouts.push(vvSolarCalcLayout(x.panelW,x.panelH,x.roofW,x.roofL,x.gap,x.edge,x.overhang,x.bar,'Вертикально'));
+ if(x.orientation==='auto'||x.orientation==='landscape')layouts.push(vvSolarCalcLayout(x.panelH,x.panelW,x.roofW,x.roofL,x.gap,x.edge,x.overhang,x.bar,'Горизонтально'));
+ layouts=layouts.filter(Boolean).sort((a,b)=>b.count-a.count||a.rows-b.rows||b.cols-a.cols);const best=layouts[0];
+ let roofHtml='<p class="note">Не вдалося розмістити панель: перевір розміри даху та відступи.</p>';
+ if(best&&best.count>0){
+  roofHtml='<div class="stats"><div class="stat">Панелей поміщається<strong>'+best.count+'</strong></div><div class="stat">Рядів<strong>'+best.rows+'</strong></div><div class="stat">Панелей у кожному ряду<strong>'+best.cols+'</strong></div><div class="stat">Розкладка<strong>'+best.rotation+'</strong></div><div class="stat">Профіль загалом<strong>'+vvSolarCalcFmt(best.profile.linear)+' м</strong></div><div class="stat">Профіль до закупівлі<strong>'+best.profile.bars+' × '+vvSolarCalcFmt(x.bar)+' м = '+vvSolarCalcFmt(best.profile.stock)+' м</strong></div></div><p class="note">Розрахунок за прямокутним дахом: '+vvSolarCalcFmt(x.roofW)+' × '+vvSolarCalcFmt(x.roofL)+' м. Враховано крайовий відступ '+vvSolarCalcFmt(x.edge)+' м з кожного боку та проміжок '+vvSolarCalcFmt(x.gap*100)+' см між панелями. '+(best.rows===1?'Уміщується в один ряд.':'Потрібно '+best.rows+' рядів по '+best.cols+' панелей.')+'</p>';
+ }else if(best)roofHtml='<p class="note">За вказаних розмірів даху панель не поміщається.</p>';
+ return '<h3>За заданою кількістю панелей</h3>'+manualHtml+'<h3>За розміром даху</h3>'+roofHtml;
+}
+function vvSolarCalcUpdate(){const el=document.getElementById('vvsc-results');if(el)el.innerHTML=vvSolarCalcResults();}
+function calculator(){
+ return '<div class="panel"><h2>Калькулятор сонячних панелей</h2><p class="note">Усі розміри вводь у метрах. Розрахунок орієнтовний для прямокутної ділянки даху.</p><h3>Розміри панелі та монтажу</h3><div class="grid"><div class="field"><label>Ширина панелі, м</label><input id="vvsc-panel-w" type="number" min="0.001" step="0.001" value="1.14" oninput="vvSolarCalcUpdate()"></div><div class="field"><label>Довжина панелі, м</label><input id="vvsc-panel-h" type="number" min="0.001" step="0.001" value="2.278" oninput="vvSolarCalcUpdate()"></div><div class="field"><label>Проміжок між панелями, см</label><input id="vvsc-gap" type="number" min="0" step="0.1" value="2" oninput="vvSolarCalcUpdate()"></div><div class="field"><label>Виступ профілю за панель з кожного боку, см</label><input id="vvsc-overhang" type="number" min="0" step="0.5" value="3" oninput="vvSolarCalcUpdate()"></div><div class="field"><label>Довжина однієї палиці профілю, м</label><input id="vvsc-bar" type="number" min="0.001" step="0.1" value="3" oninput="vvSolarCalcUpdate()"></div></div><hr><h3>1. Профіль для заданої кількості панелей</h3><div class="grid"><div class="field"><label>Кількість панелей</label><input id="vvsc-count" type="number" min="1" step="1" value="10" oninput="vvSolarCalcUpdate()"></div><div class="field"><label>Панелей в одному ряду</label><input id="vvsc-per-row" type="number" min="1" step="1" value="5" oninput="vvSolarCalcUpdate()"></div></div><hr><h3>2. Скільки панелей поміститься на даху</h3><div class="grid"><div class="field"><label>Ширина даху, м</label><input id="vvsc-roof-w" type="number" min="0.001" step="0.01" value="10" oninput="vvSolarCalcUpdate()"></div><div class="field"><label>Довжина / скат даху, м</label><input id="vvsc-roof-l" type="number" min="0.001" step="0.01" value="10" oninput="vvSolarCalcUpdate()"></div><div class="field"><label>Розташування панелей</label><select id="vvsc-orientation" onchange="vvSolarCalcUpdate()"><option value="auto">Автоматично — де більше панелей</option><option value="portrait">Вертикально</option><option value="landscape">Горизонтально</option></select></div><div class="field"><label>Відступ від країв даху, м</label><input id="vvsc-edge" type="number" min="0" step="0.01" value="0.1" oninput="vvSolarCalcUpdate()"></div></div><div id="vvsc-results" style="margin-top:16px">'+vvSolarCalcResults()+'</div></div>';
 }
 
 function dashboard(){let goods=db.products.filter(p=>p.type==='Товар'),value=db.batches.reduce((s,b)=>s+batchUAH(b)*Math.max(0,b.qty),0),sales=db.quotes.filter(q=>q.status==='Проведено');return `<div class="stats"><div class="stat">Номенклатура<strong>${db.products.length}</strong></div><div class="stat">Позицій на складі<strong>${goods.filter(p=>p.stock!==0).length}</strong></div><div class="stat">Вартість залишків<strong>${money(value)}</strong></div><div class="stat">Проведено продажів<strong>${sales.length}</strong></div></div>`}
@@ -1863,8 +1900,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_06db3b0c';
-const VV_VERSION='v0.3.54';
+const VV_BUILD='VVHASH_4726f870';
+const VV_VERSION='v0.3.55';
 const vvStartupStatus=document.getElementById('vv-cloud-status');if(vvStartupStatus)vvStartupStatus.textContent='Запуск VV Electric '+VV_VERSION+'…';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
