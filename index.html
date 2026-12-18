@@ -1721,22 +1721,27 @@ function vvAuthLoadError(error){
  vvLock(true);vvStatus('Помилка підключення до бази: '+message,true);
  vvEl('vv-auth-msg').textContent='Не вдалося відкрити базу: '+message;
 }
-const VV_IDLE_LIMIT=30*60*1000;
-let vvIdleTimer=null,vvIdleUserId=null,vvIdleExpiring=false,vvIdleLastWrite=0;
-function vvIdleStorageKey(userId){return 'vv-electric-last-activity-'+userId;}
-function vvIdleRead(userId){
- try{const value=Number(localStorage.getItem(vvIdleStorageKey(userId)));return Number.isFinite(value)&&value>0?value:0;}catch(_){return 0;}
+const VV_OFFLINE_LIMIT=30*60*1000;
+const VV_OFFLINE_POLL=15000;
+let vvIdleTimer=null,vvIdleUserId=null,vvIdleExpiring=false;
+function vvOfflineSinceKey(userId){return 'vv-electric-offline-since-'+userId;}
+function vvOfflineSinceRead(userId){
+ try{const value=Number(localStorage.getItem(vvOfflineSinceKey(userId)));return Number.isFinite(value)&&value>0?value:0;}catch(_){return 0;}
 }
-function vvIdleWrite(userId,now=Date.now()){
- try{localStorage.setItem(vvIdleStorageKey(userId),String(now));vvIdleLastWrite=now;}catch(_){}
+function vvOfflineSinceWrite(userId,value){
+ try{if(value)localStorage.setItem(vvOfflineSinceKey(userId),String(value));else localStorage.removeItem(vvOfflineSinceKey(userId));}catch(_){}
 }
-function vvIdleStop(){if(vvIdleTimer){clearTimeout(vvIdleTimer);vvIdleTimer=null;}vvIdleUserId=null;vvIdleExpiring=false;}
+function vvIdleStop(){
+ if(vvIdleTimer){clearTimeout(vvIdleTimer);vvIdleTimer=null;}
+ if(vvIdleUserId)vvOfflineSinceWrite(vvIdleUserId,0);
+ vvIdleUserId=null;vvIdleExpiring=false;
+}
 function vvIdleExpire(userId){
  if(vvIdleExpiring||vvIdleUserId!==userId)return;
  vvIdleExpiring=true;
  if(vvIdleTimer){clearTimeout(vvIdleTimer);vvIdleTimer=null;}
- vvLock(true);vvStatus('Сесію завершено через 30 хвилин бездіяльності.');
- const message=vvEl('vv-auth-msg');if(message)message.textContent='Сесію автоматично завершено через 30 хвилин бездіяльності. Увійдіть знову.';
+ vvLock(true);vvStatus('Сесію завершено: понад 30 хвилин немає мережі.');
+ const message=vvEl('vv-auth-msg');if(message)message.textContent='Сесію автоматично завершено через відсутність мережі понад 30 хвилин. Увійдіть знову.';
  vvStopPresence();
  if(vvHeartbeatTimer){clearInterval(vvHeartbeatTimer);vvHeartbeatTimer=null;}
  vvClient.auth.signOut({scope:'local'}).then(({error})=>{
@@ -1745,34 +1750,39 @@ function vvIdleExpire(userId){
 }
 function vvIdleCheck(){
  if(!vvIdleUserId||vvIdleExpiring)return;
- const last=vvIdleRead(vvIdleUserId);
- if(!last){vvIdleWrite(vvIdleUserId);vvIdleSchedule();return;}
- const remaining=VV_IDLE_LIMIT-(Date.now()-last);
+ if(navigator.onLine){
+  vvOfflineSinceWrite(vvIdleUserId,0);
+  if(vvIdleTimer)clearTimeout(vvIdleTimer);
+  vvIdleTimer=setTimeout(vvIdleCheck,VV_OFFLINE_POLL);
+  return;
+ }
+ let offlineSince=vvOfflineSinceRead(vvIdleUserId);
+ if(!offlineSince){offlineSince=Date.now();vvOfflineSinceWrite(vvIdleUserId,offlineSince);}
+ const remaining=VV_OFFLINE_LIMIT-(Date.now()-offlineSince);
  if(remaining<=0){vvIdleExpire(vvIdleUserId);return;}
  if(vvIdleTimer)clearTimeout(vvIdleTimer);
- vvIdleTimer=setTimeout(vvIdleCheck,Math.min(remaining+50,2147483000));
+ vvIdleTimer=setTimeout(vvIdleCheck,Math.min(remaining+50,VV_OFFLINE_POLL));
 }
-function vvIdleSchedule(){if(vvIdleTimer)clearTimeout(vvIdleTimer);vvIdleTimer=setTimeout(vvIdleCheck,1000);}
-function vvIdleStart(userId,fresh=false){
+function vvIdleStart(userId){
  if(!userId)return;
- if(vvIdleUserId!==userId){if(vvIdleTimer)clearTimeout(vvIdleTimer);vvIdleUserId=userId;vvIdleLastWrite=0;vvIdleExpiring=false;}
- let last=vvIdleRead(userId);
- if(fresh||!last){vvIdleWrite(userId);last=Date.now();}
- if(Date.now()-last>=VV_IDLE_LIMIT){vvIdleExpire(userId);return;}
+ if(vvIdleUserId!==userId){
+  if(vvIdleTimer)clearTimeout(vvIdleTimer);
+  vvIdleUserId=userId;vvIdleExpiring=false;
+ }
  vvIdleCheck();
 }
-function vvIdleActivity(){
- if(!vvIdleUserId||vvIdleExpiring||!vvUser?.id||vvUser.id!==vvIdleUserId)return;
- const now=Date.now();
- if(now-vvIdleLastWrite<5000)return;
- vvIdleWrite(vvIdleUserId,now);vvIdleSchedule();
-}
-['pointerdown','keydown','touchstart','scroll','click','input'].forEach(type=>window.addEventListener(type,vvIdleActivity,{passive:true}));
+function vvIdleActivity(){/* Онлайн-неактивність не завершує сесію. */}
+window.addEventListener('offline',()=>vvIdleCheck());
+window.addEventListener('online',()=>{
+ if(vvIdleUserId)vvOfflineSinceWrite(vvIdleUserId,0);
+ vvIdleCheck();
+});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)vvIdleCheck();});
 window.addEventListener('focus',()=>vvIdleCheck());
 window.addEventListener('storage',event=>{
- if(vvIdleUserId&&event.key===vvIdleStorageKey(vvIdleUserId)){vvIdleSchedule();}
+ if(vvIdleUserId&&event.key===vvOfflineSinceKey(vvIdleUserId))vvIdleSchedule();
 });
+function vvIdleSchedule(){if(vvIdleTimer)clearTimeout(vvIdleTimer);vvIdleTimer=setTimeout(vvIdleCheck,0);}
 async function cloudBoot(){
  window.vvCloudBootStarted=true;
  vvLock(true);vvStatus('Перевірка сесії…');
@@ -1927,8 +1937,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_52ce1126';
-const VV_VERSION='v0.3.62';
+const VV_BUILD='VVHASH_d47485c9';
+const VV_VERSION='v0.3.63';
 const vvStartupStatus=document.getElementById('vv-cloud-status');if(vvStartupStatus)vvStartupStatus.textContent='Запуск VV Electric '+VV_VERSION+'…';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
