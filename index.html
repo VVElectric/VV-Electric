@@ -512,8 +512,8 @@ function vvFuelAmount(km,price,consumption,wear){return km*consumption/100*price
 function vvFuelPreview(){const km=Math.max(0,Number(document.getElementById('vvfuel-km')?.value)||0),s=vvFuelReadSettings(),el=document.getElementById('vvfuel-preview');if(el)el.textContent='До відшкодування: '+money(vvFuelAmount(km,s.price,s.consumption,s.wear));}
 function vvFuelSaveSettings(){vvFuelInit();const s=vvFuelReadSettings();if(s.price<=0||s.consumption<=0)return vvAlert('Вкажи ціну літра та витрату пального більше нуля');db.fuelSettings=s;save();vvAlert('Налаштування пального збережено');vvFuelRender();}
 function vvFuelRenderObjects(values){const root=document.getElementById('vvfuel-object-list');if(!root)return;root.innerHTML=(values||[]).map((v,i)=>'<div class="field" style="display:flex;flex-direction:row;align-items:center;gap:8px;margin:7px 0"><input type="text" class="vvfuel-object" placeholder="Назва / адреса об’єкта" value="'+esc(v||'')+'" style="flex:1"><button type="button" class="tiny danger" onclick="vvFuelRemoveObject('+i+')" aria-label="Видалити об’єкт">✕</button></div>').join('');}
-function vvFuelAddObject(value=''){vvFuelObjects.push(value);vvFuelRenderObjects(vvFuelObjects);const inputs=document.querySelectorAll('#vvfuel-object-list .vvfuel-object');inputs[inputs.length-1]?.focus();}
-function vvFuelRemoveObject(index){vvFuelObjects.splice(index,1);vvFuelRenderObjects(vvFuelObjects);}
+function vvFuelAddObject(value=''){vvFuelObjects=vvFuelGetObjects();vvFuelObjects.push(value);vvFuelRenderObjects(vvFuelObjects);const inputs=document.querySelectorAll('#vvfuel-object-list .vvfuel-object');inputs[inputs.length-1]?.focus();}
+function vvFuelRemoveObject(index){vvFuelObjects=vvFuelGetObjects();vvFuelObjects.splice(index,1);vvFuelRenderObjects(vvFuelObjects);}
 function vvFuelGetObjects(){return Array.from(document.querySelectorAll('#vvfuel-object-list .vvfuel-object')).map(x=>x.value.trim()).filter(Boolean);}
 function vvFuelResetForm(){vvFuelEditId=null;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v};set('vvfuel-date',vvFuelToday());set('vvfuel-km','');set('vvfuel-note','');vvFuelObjects=[];vvFuelRenderObjects([]);const b=document.getElementById('vvfuel-save-entry');if(b)b.textContent='Зберегти поїздку';vvFuelPreview();}
 function vvFuelSaveEntry(){vvFuelInit();const date=document.getElementById('vvfuel-date')?.value||vvFuelToday(),km=Number(document.getElementById('vvfuel-km')?.value),objects=vvFuelGetObjects(),note=document.getElementById('vvfuel-note')?.value.trim()||'',s=db.fuelSettings,old=vvFuelEditId?db.fuelEntries.find(x=>x.id===vvFuelEditId):null,cfg=old?{price:old.price,consumption:old.consumption,wear:old.wear}:s;if(!date||!Number.isFinite(km)||km<=0)return vvAlert('Вкажи дату та кілометраж більше нуля');if(cfg.price<=0||cfg.consumption<=0)return vvAlert('Спочатку вкажи та збережи ціну пального і витрату авто');const item={id:vvFuelEditId||('fuel-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)),date,km,objects,note,price:cfg.price,consumption:cfg.consumption,wear:cfg.wear,amount:vvFuelAmount(km,cfg.price,cfg.consumption,cfg.wear)};if(vvFuelEditId){const ix=db.fuelEntries.findIndex(x=>x.id===vvFuelEditId);if(ix>=0)db.fuelEntries[ix]=item;else db.fuelEntries.push(item)}else db.fuelEntries.push(item);save();vvFuelResetForm();vvFuelRender();vvAlert('Поїздку збережено');}
@@ -1928,7 +1928,7 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_94b5baf3';
+const VV_BUILD='VVHASH_ed469eb9';
 const VV_VERSION='v0.3.61';
 const vvStartupStatus=document.getElementById('vv-cloud-status');if(vvStartupStatus)vvStartupStatus.textContent='Запуск VV Electric '+VV_VERSION+'…';
 let vvUpdateChecking=false, vvUpdateDismissed='';
