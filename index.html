@@ -2182,7 +2182,20 @@ function vvEtiPushRow(name,article,price){
 function vvEtiOpen(){
  if(vvRole!=='admin')return vvAlert('Імпорт прайсу доступний лише адміністратору.');
  vvEtiRows=[];vvEtiRaw=[];vvEtiFileName='';vvEtiKind='pdf';vvEtiBusy=false;vvEtiPage=0;
- document.getElementById('modalroot').innerHTML="<div class='modalshade' id='vvEtiRoot' onclick='if(event.target===this)vvEtiClose()'><div class='modal' style='width:min(1120px,100%)'><div class='toolbar'><h2>Імпорт прайсу ETI</h2><button onclick='vvEtiClose()'>Закрити</button></div><p class='note'>Завантаж PDF, Excel або CSV з цінами ETI. Нові товари додадуться із закупівельною ціною <b>прайс − 20%</b>. Для вже наявних товарів зміниться лише назва — ціна, залишок, націнка та інші поля залишаться без змін.</p><div class='field'><label>Файл прайсу</label><input id='vvEtiFile' type='file' accept='.pdf,.xlsx,.xls,.csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv' onchange='vvEtiLoad(this.files[0])'></div><p id='vvEtiStatus' class='note'>Файл ще не вибрано.</p><div id='vvEtiProgress' style='display:none;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px'><div style='display:flex;align-items:center;gap:9px'><span class='vv-eti-spinner' aria-hidden='true'></span><b id='vvEtiProgressTitle'>Обробка прайсу</b><span id='vvEtiProgressCount' style='margin-left:auto;font-variant-numeric:tabular-nums'>0%</span></div><div style='height:8px;background:var(--surface-2,#e8e8e8);border-radius:99px;overflow:hidden;margin-top:9px'><div id='vvEtiProgressBar' style='height:100%;width:0%;background:var(--accent,#779b74);transition:width .15s'></div></div><div id='vvEtiProgressDetail' class='hint' style='margin-top:6px'>Підготовка…</div></div><style>.vv-eti-spinner{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--accent,#779b74);border-radius:50%;animation:vvEtiSpin .75s linear infinite;flex:0 0 auto}@keyframes vvEtiSpin{to{transform:rotate(360deg)}}</style><div id='vvEtiColumnMap'></div><div id='vvEtiReview'></div><div class='actions' style='margin-top:16px'><button class='primary' id='vvEtiApplyButton' onclick='vvEtiApply()' disabled>Імпортувати вибрані товари</button><button onclick='vvEtiClose()'>Скасувати</button></div></div></div>";
+ document.getElementById('modalroot').innerHTML="<div class='modalshade' id='vvEtiRoot' onclick='if(event.target===this)vvEtiClose()'><div class='modal' style='width:min(1120px,100%)'><div class='toolbar'><h2>Імпорт прайсу ETI</h2><button onclick='vvEtiClose()'>Закрити</button></div><p class='note'>Завантаж PDF, Excel або CSV з цінами ETI. Нові товари додадуться із закупівельною ціною <b>прайс − 20%</b>. Для вже наявних товарів зміниться лише назва — ціна, залишок, націнка та інші поля залишаться без змін.</p><div class='field'><label>Файл прайсу</label><input id='vvEtiFile' type='file' accept='.pdf,.xlsx,.xls,.csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv' onchange='vvEtiLoad(this.files[0])'></div><p id='vvEtiStatus' class='note'>Файл ще не вибрано.</p><div id='vvEtiProgress' style='display:none;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px'><div style='display:flex;align-items:center;gap:9px'><span class='vv-eti-spinner' aria-hidden='true'></span><b id='vvEtiProgressTitle'>Обробка прайсу</b><span id='vvEtiProgressCount' style='margin-left:auto;font-variant-numeric:tabular-nums'>0%</span></div><div style='height:8px;background:var(--surface-2,#e8e8e8);border-radius:99px;overflow:hidden;margin-top:9px'><div id='vvEtiProgressBar' style='height:100%;width:0%;background:var(--accent,#779b74);transition:width .15s'></div></div><div id='vvEtiProgressDetail' class='hint' style='margin-top:6px'>Підготовка…</div></div><style>.vv-eti-spinner{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--accent,#779b74);border-radius:50%;animation:vvEtiSpin .75s linear infinite;flex:0 0 auto}@keyframes vvEtiSpin{to{transform:rotate(360deg)}}</style><div id='vvEtiUndoArea' style='display:none;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px'><b>Останній імпорт</b><p class='hint'>Можна скасувати останній імпорт ETI.</p><button onclick='vvEtiUndoLast()'>Скасувати останній імпорт</button></div><div id='vvEtiColumnMap'></div><div id='vvEtiReview'></div><div class='actions' style='margin-top:16px'><button class='primary' id='vvEtiApplyButton' onclick='vvEtiApply()' disabled>Імпортувати вибрані товари</button><button onclick='vvEtiClose()'>Скасувати</button></div></div></div>";
+}
+async function vvEtiUndoLast(){
+ const record=db.etiLastImportUndo;
+ if(!record)return vvAlert('Немає імпорту, який можна скасувати.');
+ const added=record.addedIds||[],renamed=record.renamed||[];
+ if(!await vvConfirm('Скасувати останній імпорт ETI? Буде видалено '+added.length+' доданих товарів і відновлено назви '+renamed.length+' наявних товарів.'))return;
+ const addedSet=new Set(added);
+ db.products=db.products.filter(p=>!addedSet.has(p.id));
+ let restored=0,skipped=0;
+ for(const item of renamed){const p=db.products.find(x=>x.id===item.id);if(p&&p.name===item.importedName){p.name=item.originalName;restored++}else skipped++}
+ db.etiLastImportUndo=null;save();
+ vvAlert('Скасування виконано. Видалено доданих: '+added.length+'. Відновлено назв: '+restored+'. Пропущено змінених вручну: '+skipped+'.');
+ vvEtiOpen();
 }
 function vvEtiClose(){const el=document.getElementById('vvEtiRoot');if(el)el.remove();vvEtiRows=[];vvEtiRaw=[]}
 function vvEtiStatus(s){const el=document.getElementById('vvEtiStatus');if(el)el.textContent=s}
@@ -2279,7 +2292,7 @@ async function vvEtiApply(){
  vvEtiBusy=true;
  const originalProducts=db.products.map(p=>({...p}));
  let next=Math.max(0,...db.products.map(p=>Number(p.id)||0))+1,renamed=0,added=0,unchanged=0,processed=0;
- const usedExisting=new Set();
+ const usedExisting=new Set(),undoRecord={createdAt:new Date().toISOString(),fileName:String(vvEtiFileName||''),addedIds:[],renamed:[]};
  try{
   if(!db.categoryMarkups)db.categoryMarkups={...defaultCategoryMarkups};
   if(!Object.prototype.hasOwnProperty.call(db.categoryMarkups,'ETI'))db.categoryMarkups.ETI=Number(db.categoryMarkups['Інше']??45);
@@ -2290,9 +2303,9 @@ async function vvEtiApply(){
    if(match&&!usedExisting.has(match.product.id)){
     usedExisting.add(match.product.id);
     const product=db.products.find(p=>p.id===match.product.id);
-    if(product&&product.name!==row.name){product.name=row.name;renamed++}else unchanged++;
+    if(product&&product.name!==row.name){undoRecord.renamed.push({id:product.id,originalName:product.name,importedName:row.name});product.name=row.name;renamed++}else unchanged++;
    }else{
-    db.products.push({id:next++,name:row.name,cost:Math.round(Number(row.sourcePrice)*.8*100)/100,markup:Number(db.categoryMarkups.ETI)||45,currency:'UAH',type:'Товар',category:'ETI',unit:'шт.',stock:0,article:String(row.article||'').trim()});
+    const newId=next++;db.products.push({id:newId,name:row.name,cost:Math.round(Number(row.sourcePrice)*.8*100)/100,markup:Number(db.categoryMarkups.ETI)||45,currency:'UAH',type:'Товар',category:'ETI',unit:'шт.',stock:0,article:String(row.article||'').trim()});undoRecord.addedIds.push(newId);
     added++;
    }
    processed++;
@@ -2302,6 +2315,7 @@ async function vvEtiApply(){
    }
   }
   vvEtiProgress('Збереження в базу',unique.length,unique.length,'Зберігаю зміни…');
+  db.etiLastImportUndo=undoRecord;
   save();
   vvEtiProgressDone('Збережено '+unique.length.toLocaleString('uk-UA')+' позицій.');
   vvEtiClose();
