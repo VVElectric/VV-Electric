@@ -2313,9 +2313,9 @@ async function vvEtiParseSheetWithProgress(){
  }finally{vvEtiDeferMatch=false}
  if(!vvEtiDeleteMode){
   const products=db.products.filter(p=>p.type==='Товар'),byCode=new Map(),byName=new Map();
-  for(const p of products){const code=String(p.article||p.sku||p.code||'').replace(/\\D/g,'');if(code){if(!byCode.has(code))byCode.set(code,[]);byCode.get(code).push(p)}const name=vvEtiNorm(p.name);if(name){if(!byName.has(name))byName.set(name,[]);byName.get(name).push(p)}}
+  for(const p of products){const code=String(p.article||p.sku||p.code||'').replace(/\D/g,'');if(code){if(!byCode.has(code))byCode.set(code,[]);byCode.get(code).push(p)}const name=vvEtiNorm(p.name);if(name){if(!byName.has(name))byName.set(name,[]);byName.get(name).push(p)}}
   const matchChunk=300;
-  for(let i=0;i<vvEtiRows.length;i+=matchChunk){const end=Math.min(i+matchChunk,vvEtiRows.length);for(let j=i;j<end;j++){const row=vvEtiRows[j],code=String(row.article||'').replace(/\\D/g,'');let match=null;const codes=code?byCode.get(code):null;if(codes?.length===1)match={product:codes[0],kind:'артикул'};else if(!codes?.length){const exact=byName.get(vvEtiNorm(row.name));if(exact?.length===1)match={product:exact[0],kind:'назва'};else match=vvEtiFindMatch(row,products)}if(match){row.matchId=match.product.id;row.matchKind=match.kind}else{row.matchId='';row.matchKind='новий товар'}}vvEtiProgress('Зіставлення з базою',end,vvEtiRows.length,'Перевірено '+end.toLocaleString('uk-UA')+' із '+vvEtiRows.length.toLocaleString('uk-UA')+' позицій');await vvEtiYield()}
+  for(let i=0;i<vvEtiRows.length;i+=matchChunk){const end=Math.min(i+matchChunk,vvEtiRows.length);for(let j=i;j<end;j++){const row=vvEtiRows[j],code=String(row.article||'').replace(/\D/g,'');let match=null;const codes=code?byCode.get(code):null;if(codes?.length===1)match={product:codes[0],kind:'артикул'};else if(!codes?.length){const exact=byName.get(vvEtiNorm(row.name));if(exact?.length===1)match={product:exact[0],kind:'назва'};else match=vvEtiFindMatch(row,products)}if(match){row.matchId=match.product.id;row.matchKind=match.kind}else{row.matchId='';row.matchKind='новий товар'}}vvEtiProgress('Зіставлення з базою',end,vvEtiRows.length,'Перевірено '+end.toLocaleString('uk-UA')+' із '+vvEtiRows.length.toLocaleString('uk-UA')+' позицій');await vvEtiYield()}
  }
 }
 function vvEtiColumnMap(){
