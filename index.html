@@ -1959,7 +1959,7 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_29d7fdf3';
+const VV_BUILD='VVHASH_8ca1aed4';
 const VV_VERSION='v0.3.71';
 const vvStartupStatus=document.getElementById('vv-cloud-status');if(vvStartupStatus)vvStartupStatus.textContent='Запуск VV Electric '+VV_VERSION+'…';
 let vvUpdateChecking=false, vvUpdateDismissed='';
@@ -2253,7 +2253,7 @@ function vvEtiRender(){
  const valid=vvEtiRows.filter(r=>r.include&&r.name&&r.sourcePrice>0),matched=valid.filter(r=>r.matchId),fresh=valid.length-matched.length;
  const shown=vvEtiRows.slice(0,250);
  review.innerHTML="<div class='stats' style='margin-top:12px'><div class='stat'>Розпізнано<strong>"+vvEtiRows.length+"</strong></div><div class='stat'>Вже є в базі<strong>"+matched.length+"</strong></div><div class='stat'>Нових товарів<strong>"+fresh+"</strong></div></div><p class='note'>Показано до 250 рядків для перевірки; імпорт охопить усі відмічені коректні позиції. Нові товари отримають ціну прайсу × 0,8 (мінус 20%). Наявні — лише офіційну назву.</p><div class='tablewrap' style='max-height:48vh'><table><thead><tr><th>✓</th><th>Артикул</th><th>Назва з прайсу</th><th>Ціна прайсу</th><th>Ціна в базу</th><th>Результат</th></tr></thead><tbody>"+shown.map((r,i)=>"<tr><td><input type='checkbox' "+(r.include?'checked':'')+" onchange='vvEtiRows["+i+"].include=this.checked;vvEtiRender()'></td><td><input style='width:105px' value='"+esc(r.article)+"' onchange='vvEtiRows["+i+"].article=this.value;vvEtiRefreshMatches()'></td><td><input style='min-width:220px;width:100%' value='"+esc(r.name)+"' onchange='vvEtiRows["+i+"].name=this.value;vvEtiRefreshMatches()'></td><td><input type='number' min='0' step='0.01' style='width:105px' value='"+r.sourcePrice+"' onchange='vvEtiRows["+i+"].sourcePrice=Number(this.value);vvEtiRender()'></td><td>"+money(r.sourcePrice*.8)+"</td><td>"+(r.matchId?"<span class='status'>Зіставлено: "+esc(get(r.matchId)?.name||'товар')+"</span>":"<span class='warn'>Новий товар</span>")+"</td></tr>").join('')+"</tbody></table></div>"+(vvEtiRows.length>250?"<p class='hint'>Щоб не перевантажувати телефон, таблиця показує перші 250 позицій. Решта також будуть імпортовані.</p>":"");
- const btn=document.getElementById('vvEtiApplyButton');if(btn)btn.disabled=!valid.length||vvEtiBusy;
+ const btn=document.getElementById('vvEtiApplyButton');if(btn)btn.disabled=!valid.length;
 }
 function vvEtiRefreshMatches(){for(const r of vvEtiRows){const m=vvEtiFindMatch(r);r.matchId=m?.product.id||'';r.matchKind=m?.kind||'новий товар'}vvEtiRender()}
 async function vvEtiApply(){
@@ -2262,14 +2262,14 @@ async function vvEtiApply(){
  if(!rows.length)return vvAlert('Немає коректних відмічених позицій.');
  const duplicates=new Set(),unique=[];
  for(const r of rows){const k=(String(r.article||'').replace(/\D/g,'')||vvEtiNorm(r.name));if(duplicates.has(k))continue;duplicates.add(k);unique.push(r)}
- const matches=unique.filter(r=>vvEtiFindMatch(r)),adds=unique.length-matches.length;
+ const matchIds=new Set(unique.map(r=>vvEtiFindMatch(r)?.product.id).filter(Boolean)),matches=matchIds.size,adds=unique.length-matches;
  if(!await vvConfirm('Імпортувати '+unique.length+' позицій ETI? Існуючі товари: лише перейменування ('+matches.length+'). Нові товари: '+adds+' за ціною прайсу мінус 20%. Ціни та залишки наявних товарів не змінюватимуться.'))return;
- let next=Math.max(0,...db.products.map(p=>Number(p.id)||0))+1,renamed=0,added=0,unchanged=0;
+ let next=Math.max(0,...db.products.map(p=>Number(p.id)||0))+1,renamed=0,added=0,unchanged=0;const usedExisting=new Set();
  if(!db.categoryMarkups)db.categoryMarkups={...defaultCategoryMarkups};
  if(!Object.prototype.hasOwnProperty.call(db.categoryMarkups,'ETI'))db.categoryMarkups.ETI=Number(db.categoryMarkups['Інше']??45);
  for(const r of unique){
   const match=vvEtiFindMatch(r);
-  if(match){if(match.product.name!==r.name){match.product.name=r.name;renamed++}else unchanged++;continue}
+  if(match&&!usedExisting.has(match.product.id)){usedExisting.add(match.product.id);if(match.product.name!==r.name){match.product.name=r.name;renamed++}else unchanged++;continue}
   db.products.push({id:next++,name:r.name,cost:Math.round(Number(r.sourcePrice)*.8*100)/100,markup:Number(db.categoryMarkups.ETI)||45,currency:'UAH',type:'Товар',category:'ETI',unit:'шт.',stock:0,article:String(r.article||'').trim()});
   added++;
  }
