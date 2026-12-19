@@ -1959,7 +1959,7 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_effd5c8c';
+const VV_BUILD='VVHASH_c151634e';
 const VV_VERSION='v0.3.71';
 const vvStartupStatus=document.getElementById('vv-cloud-status');if(vvStartupStatus)vvStartupStatus.textContent='Запуск VV Electric '+VV_VERSION+'…';
 let vvUpdateChecking=false, vvUpdateDismissed='';
@@ -2263,7 +2263,7 @@ async function vvEtiApply(){
  const duplicates=new Set(),unique=[];
  for(const r of rows){const k=(String(r.article||'').replace(/\D/g,'')||vvEtiNorm(r.name));if(duplicates.has(k))continue;duplicates.add(k);unique.push(r)}
  const matchIds=new Set(unique.map(r=>vvEtiFindMatch(r)?.product.id).filter(Boolean)),matches=matchIds.size,adds=unique.length-matches;
- if(!await vvConfirm('Імпортувати '+unique.length+' позицій ETI? Існуючі товари: лише перейменування ('+matches.length+'). Нові товари: '+adds+' за ціною прайсу мінус 20%. Ціни та залишки наявних товарів не змінюватимуться.'))return;
+ if(!await vvConfirm('Імпортувати '+unique.length+' позицій ETI? Існуючі товари: лише перейменування ('+matches+'). Нові товари: '+adds+' за ціною прайсу мінус 20%. Ціни та залишки наявних товарів не змінюватимуться.'))return;
  let next=Math.max(0,...db.products.map(p=>Number(p.id)||0))+1,renamed=0,added=0,unchanged=0;const usedExisting=new Set();
  if(!db.categoryMarkups)db.categoryMarkups={...defaultCategoryMarkups};
  if(!Object.prototype.hasOwnProperty.call(db.categoryMarkups,'ETI'))db.categoryMarkups.ETI=Number(db.categoryMarkups['Інше']??45);
