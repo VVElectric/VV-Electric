@@ -2161,13 +2161,13 @@ function vvEtiSimilarity(a,b){
  if(!A.size||!B.size)return 0;let n=0;for(const x of A)if(B.has(x))n++;
  return 2*n/(A.size+B.size);
 }
-function vvEtiFindMatch(row){
+function vvEtiFindMatch(row,products=db.products){
  const code=String(row.article||'').replace(/\D/g,'');
- if(code){const byCode=db.products.filter(p=>p.type==='Товар'&&String(p.article||p.sku||p.code||'').replace(/\D/g,'')===code);if(byCode.length===1)return {product:byCode[0],score:1,kind:'артикул'};if(byCode.length>1)return null}
+ if(code){const byCode=products.filter(p=>p.type==='Товар'&&String(p.article||p.sku||p.code||'').replace(/\D/g,'')===code);if(byCode.length===1)return {product:byCode[0],score:1,kind:'артикул'};if(byCode.length>1)return null}
  const target=vvEtiNorm(row.name);if(!target)return null;
- const exact=db.products.filter(p=>p.type==='Товар'&&vvEtiNorm(p.name)===target);
+ const exact=products.filter(p=>p.type==='Товар'&&vvEtiNorm(p.name)===target);
  if(exact.length===1)return {product:exact[0],score:1,kind:'назва'};
- const ranked=db.products.filter(p=>p.type==='Товар').map(p=>({product:p,score:vvEtiSimilarity(p.name,row.name)})).sort((a,b)=>b.score-a.score);
+ const ranked=products.filter(p=>p.type==='Товар').map(p=>({product:p,score:vvEtiSimilarity(p.name,row.name)})).sort((a,b)=>b.score-a.score);
  if(ranked[0]?.score>=.82&&(ranked.length===1||ranked[0].score-ranked[1].score>=.12))return {...ranked[0],kind:'схожа назва'};
  return null;
 }
@@ -2265,28 +2265,55 @@ function vvEtiRender(){
 function vvEtiRefreshMatches(){for(const r of vvEtiRows){const m=vvEtiFindMatch(r);r.matchId=m?.product.id||'';r.matchKind=m?.kind||'новий товар'}vvEtiRender()}
 async function vvEtiApply(){
  if(vvRole!=='admin')return vvAlert('Імпорт доступний лише адміністратору.');
+ if(vvEtiBusy)return;
  const rows=vvEtiRows.filter(r=>r.include&&String(r.name||'').trim()&&Number(r.sourcePrice)>0);
  if(!rows.length)return vvAlert('Немає коректних відмічених позицій.');
  const duplicates=new Set(),unique=[];
  for(const r of rows){const k=(String(r.article||'').replace(/\D/g,'')||vvEtiNorm(r.name));if(duplicates.has(k))continue;duplicates.add(k);unique.push(r)}
- const matchIds=new Set(unique.map(r=>vvEtiFindMatch(r)?.product.id).filter(Boolean)),matches=matchIds.size,adds=unique.length-matches;
+ const sourceProducts=db.products.slice();
+ const planned=unique.map(r=>({row:r,match:vvEtiFindMatch(r,sourceProducts)}));
+ const matchIds=new Set(planned.map(x=>x.match?.product.id).filter(Boolean)),matches=matchIds.size,adds=unique.length-matches;
  if(!await vvConfirm('Імпортувати '+unique.length+' позицій ETI? Існуючі товари: лише перейменування ('+matches+'). Нові товари: '+adds+' за ціною прайсу мінус 20%. Ціни та залишки наявних товарів не змінюватимуться.'))return;
- let next=Math.max(0,...db.products.map(p=>Number(p.id)||0))+1,renamed=0,added=0,unchanged=0;const usedExisting=new Set();
- if(!db.categoryMarkups)db.categoryMarkups={...defaultCategoryMarkups};
- if(!Object.prototype.hasOwnProperty.call(db.categoryMarkups,'ETI'))db.categoryMarkups.ETI=Number(db.categoryMarkups['Інше']??45);
- vvEtiProgress('Імпорт товарів',0,unique.length,'Підготовка до збереження');
- let processed=0;
- for(const r of unique){
-  const match=vvEtiFindMatch(r);
-  if(match&&!usedExisting.has(match.product.id)){usedExisting.add(match.product.id);if(match.product.name!==r.name){match.product.name=r.name;renamed++}else unchanged++;processed++;if(processed%25===0||processed===unique.length){vvEtiProgress('Імпорт товарів',processed,unique.length,'Оброблено '+processed.toLocaleString('uk-UA')+' із '+unique.length.toLocaleString('uk-UA')+' · додано '+added.toLocaleString('uk-UA')+' · перейменовано '+renamed.toLocaleString('uk-UA'));await vvEtiYield()}continue}
-  db.products.push({id:next++,name:r.name,cost:Math.round(Number(r.sourcePrice)*.8*100)/100,markup:Number(db.categoryMarkups.ETI)||45,currency:'UAH',type:'Товар',category:'ETI',unit:'шт.',stock:0,article:String(r.article||'').trim()});
-  added++;
-  processed++;
-  if(processed%25===0||processed===unique.length){vvEtiProgress('Імпорт товарів',processed,unique.length,'Оброблено '+processed.toLocaleString('uk-UA')+' із '+unique.length.toLocaleString('uk-UA')+' · додано '+added.toLocaleString('uk-UA')+' · перейменовано '+renamed.toLocaleString('uk-UA'));await vvEtiYield()}
- }
- vvEtiProgress('Збереження в базу',unique.length,unique.length,'Зберігаю зміни…');
- save();vvEtiClose();render();
- vvAlert('Імпорт ETI завершено. Додано: '+added+'. Перейменовано: '+renamed+'. Без змін назви: '+unchanged+'. Існуючі ціни, залишки й націнки збережено.');
+ const button=document.getElementById('vvEtiApplyButton');
+ if(button){button.disabled=true;button.textContent='Імпорт триває…'}
+ vvEtiBusy=true;
+ const originalProducts=db.products.map(p=>({...p}));
+ let next=Math.max(0,...db.products.map(p=>Number(p.id)||0))+1,renamed=0,added=0,unchanged=0,processed=0;
+ const usedExisting=new Set();
+ try{
+  if(!db.categoryMarkups)db.categoryMarkups={...defaultCategoryMarkups};
+  if(!Object.prototype.hasOwnProperty.call(db.categoryMarkups,'ETI'))db.categoryMarkups.ETI=Number(db.categoryMarkups['Інше']??45);
+  const chunk=100;
+  vvEtiProgress('Імпорт товарів',0,unique.length,'Підготовка '+unique.length.toLocaleString('uk-UA')+' позицій');
+  for(let i=0;i<planned.length;i++){
+   const {row,match}=planned[i];
+   if(match&&!usedExisting.has(match.product.id)){
+    usedExisting.add(match.product.id);
+    const product=db.products.find(p=>p.id===match.product.id);
+    if(product&&product.name!==row.name){product.name=row.name;renamed++}else unchanged++;
+   }else{
+    db.products.push({id:next++,name:row.name,cost:Math.round(Number(row.sourcePrice)*.8*100)/100,markup:Number(db.categoryMarkups.ETI)||45,currency:'UAH',type:'Товар',category:'ETI',unit:'шт.',stock:0,article:String(row.article||'').trim()});
+    added++;
+   }
+   processed++;
+   if(processed%chunk===0||processed===unique.length){
+    vvEtiProgress('Імпорт товарів',processed,unique.length,'Оброблено '+processed.toLocaleString('uk-UA')+' із '+unique.length.toLocaleString('uk-UA')+' · додано '+added.toLocaleString('uk-UA')+' · перейменовано '+renamed.toLocaleString('uk-UA'));
+    await vvEtiYield();
+   }
+  }
+  vvEtiProgress('Збереження в базу',unique.length,unique.length,'Зберігаю зміни…');
+  save();
+  vvEtiProgressDone('Збережено '+unique.length.toLocaleString('uk-UA')+' позицій.');
+  vvEtiClose();
+  render();
+  vvAlert('Імпорт ETI завершено. Додано: '+added+'. Перейменовано: '+renamed+'. Без змін назви: '+unchanged+'. Існуючі ціни, залишки й націнки збережено.');
+ }catch(e){
+  db.products=originalProducts;
+  vvEtiStatus('Помилка імпорту: '+(e?.message||e));
+  if(button){button.disabled=false;button.textContent='Імпортувати вибрані товари'}
+  console.error('ETI apply:',e);
+  vvAlert('Імпорт не завершився: '+(e?.message||e)+'. Зміни цього запуску скасовано.');
+ }finally{vvEtiBusy=false}
 }
 function products(){
  let list=filteredProductList();
