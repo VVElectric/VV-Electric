@@ -2147,6 +2147,7 @@ if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('messag
 
 /* VV Electric 75 — ETI price-list import */
 let vvEtiRows=[],vvEtiRaw=[],vvEtiFileName='',vvEtiKind='pdf',vvEtiHeaderRow=0,vvEtiNameCol=0,vvEtiCodeCol=-1,vvEtiPriceCol=1,vvEtiBusy=false,vvEtiPage=0;let vvEtiDeleteMode=false,vvEtiRowKeys=new Set();
+let vvEtiDeferMatch=false;
 function vvEtiNorm(v){return String(v||'').toLocaleLowerCase('uk-UA').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\beti\b/g,' ').replace(/\s+/g,' ').trim()}
 function vvEtiNumber(v){
  if(typeof v==='number')return Number.isFinite(v)?v:NaN;
@@ -2177,7 +2178,7 @@ function vvEtiPushRow(name,article,price){
  const key=(article.replace(/\D/g,'')||vvEtiNorm(name))+'|'+(Number.isFinite(price)?price.toFixed(4):'');
  if(vvEtiRowKeys.has(key))return;vvEtiRowKeys.add(key);
  const row={name,article,sourcePrice:Number.isFinite(price)?price:0,include:true,_key:key};
- if(!vvEtiDeleteMode){const match=vvEtiFindMatch(row);row.matchId=match?.product.id||'';row.matchKind=match?.kind||'новий товар'}
+ if(!vvEtiDeleteMode&&!vvEtiDeferMatch){const match=vvEtiFindMatch(row);row.matchId=match?.product.id||'';row.matchKind=match?.kind||'новий товар'}
  vvEtiRows.push(row);
 }
 function vvEtiOpen(){
@@ -2305,8 +2306,17 @@ async function vvEtiRebuildSheet(){
  catch(e){vvEtiStatus('Помилка обробки колонок: '+e.message);console.error('ETI columns:',e)}finally{vvEtiBusy=false}
 }
 async function vvEtiParseSheetWithProgress(){
- vvEtiRows=[];vvEtiRowKeys=new Set();const rows=vvEtiRaw.slice(vvEtiHeaderRow+1),total=rows.length,chunk=250;
- for(let i=0;i<total;i+=chunk){const end=Math.min(i+chunk,total);for(let j=i;j<end;j++){const r=rows[j];vvEtiPushRow(r[vvEtiNameCol],vvEtiCodeCol>=0?r[vvEtiCodeCol]:'',r[vvEtiPriceCol])}vvEtiProgress('Зчитування Excel',end,total,'Оброблено рядків: '+end.toLocaleString('uk-UA')+' із '+total.toLocaleString('uk-UA')+' · знайдено '+vvEtiRows.length.toLocaleString('uk-UA')+' товарів');await vvEtiYield()}
+ vvEtiRows=[];vvEtiRowKeys=new Set();const rows=vvEtiRaw.slice(vvEtiHeaderRow+1),total=rows.length,chunk=750;
+ vvEtiDeferMatch=true;
+ try{
+  for(let i=0;i<total;i+=chunk){const end=Math.min(i+chunk,total);for(let j=i;j<end;j++){const r=rows[j];vvEtiPushRow(r[vvEtiNameCol],vvEtiCodeCol>=0?r[vvEtiCodeCol]:'',r[vvEtiPriceCol])}vvEtiProgress('Швидке зчитування Excel',end,total,'Зчитано рядків: '+end.toLocaleString('uk-UA')+' із '+total.toLocaleString('uk-UA')+' · позицій '+vvEtiRows.length.toLocaleString('uk-UA'));await vvEtiYield()}
+ }finally{vvEtiDeferMatch=false}
+ if(!vvEtiDeleteMode){
+  const products=db.products.filter(p=>p.type==='Товар'),byCode=new Map(),byName=new Map();
+  for(const p of products){const code=String(p.article||p.sku||p.code||'').replace(/\\D/g,'');if(code){if(!byCode.has(code))byCode.set(code,[]);byCode.get(code).push(p)}const name=vvEtiNorm(p.name);if(name){if(!byName.has(name))byName.set(name,[]);byName.get(name).push(p)}}
+  const matchChunk=300;
+  for(let i=0;i<vvEtiRows.length;i+=matchChunk){const end=Math.min(i+matchChunk,vvEtiRows.length);for(let j=i;j<end;j++){const row=vvEtiRows[j],code=String(row.article||'').replace(/\\D/g,'');let match=null;const codes=code?byCode.get(code):null;if(codes?.length===1)match={product:codes[0],kind:'артикул'};else if(!codes?.length){const exact=byName.get(vvEtiNorm(row.name));if(exact?.length===1)match={product:exact[0],kind:'назва'};else match=vvEtiFindMatch(row,products)}if(match){row.matchId=match.product.id;row.matchKind=match.kind}else{row.matchId='';row.matchKind='новий товар'}}vvEtiProgress('Зіставлення з базою',end,vvEtiRows.length,'Перевірено '+end.toLocaleString('uk-UA')+' із '+vvEtiRows.length.toLocaleString('uk-UA')+' позицій');await vvEtiYield()}
+ }
 }
 function vvEtiColumnMap(){
  if(vvEtiKind!=='sheet'||!vvEtiRaw.length)return '';
