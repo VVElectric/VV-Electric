@@ -222,6 +222,7 @@ body.vv-manager-preview-open #vv-manager-quote .vv-manager-print-body{max-width:
 .vv-debt-pay-actions{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin-top:22px}
 </style><style>
 .vv-header-actions{display:flex;align-items:center;gap:14px;margin-left:auto}.vv-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;padding:6px;background:transparent!important;border:0!important;box-shadow:none!important;color:#f4c451;font-size:25px;cursor:pointer}.vv-bell:focus-visible{outline:2px solid #f4c451;outline-offset:3px}.vv-bell span[hidden]{display:none!important}.vv-bell span{position:absolute;right:-7px;top:-8px;background:#ed3545;color:#fff;border-radius:99px;padding:2px 6px;font-size:12px}
+.vvfuel-object-grip{min-width:38px;min-height:38px;padding:6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:19px;letter-spacing:1px}.vvfuel-object-grip:active{cursor:grabbing}.vvfuel-object-dragging{opacity:.55;outline:1px dashed #f4c451;border-radius:9px}.vvfuel-object-reordering{user-select:none;-webkit-user-select:none}
 .vv-inbox-overlay[hidden]{display:none!important}.vv-inbox-overlay{position:fixed;inset:0;z-index:99999;background:#000b;display:flex;justify-content:center;padding:40px 12px}.vv-inbox-panel{width:min(560px,100%);max-height:85dvh;background:#191b20;border:1px solid #555;border-radius:18px;color:#fff;display:flex;flex-direction:column;overflow:hidden}.vv-inbox-top,.vv-inbox-actions{padding:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #444}.vv-inbox-actions button{flex:1;font-size:13px}.vv-inbox-list{overflow:auto;padding:10px}.vv-inbox-item{padding:13px;border-bottom:1px solid #444;border-radius:8px;cursor:pointer}.vv-inbox-item.unread{background:#332a16;border-left:3px solid #ffb92e}.vv-inbox-title{font-weight:750}.vv-inbox-body{font-size:14px;margin-top:6px;color:#ddd}.vv-inbox-date{font-size:12px;color:#aaa;margin-top:8px}
 
 .vv-header-actions{position:relative}
@@ -511,10 +512,15 @@ function vvFuelReadSettings(){return {price:Math.max(0,Number(document.getElemen
 function vvFuelAmount(km,price,consumption,wear){return km*consumption/100*price*(1+wear/100);}
 function vvFuelPreview(){const km=Math.max(0,Number(document.getElementById('vvfuel-km')?.value)||0),s=vvFuelReadSettings(),el=document.getElementById('vvfuel-preview');if(el)el.textContent='До відшкодування: '+money(vvFuelAmount(km,s.price,s.consumption,s.wear));}
 function vvFuelSaveSettings(){vvFuelInit();const s=vvFuelReadSettings();if(s.price<=0||s.consumption<=0)return vvAlert('Вкажи ціну літра та витрату пального більше нуля');db.fuelSettings=s;save();vvAlert('Налаштування пального збережено');vvFuelRender();}
-function vvFuelRenderObjects(values){const root=document.getElementById('vvfuel-object-list');if(!root)return;root.innerHTML=(values||[]).map((v,i)=>'<div class="field" style="display:flex;flex-direction:row;align-items:center;gap:8px;margin:7px 0"><input type="text" class="vvfuel-object" placeholder="Назва / адреса об’єкта" value="'+esc(v||'')+'" style="flex:1"><button type="button" class="tiny danger" onclick="vvFuelRemoveObject('+i+')" aria-label="Видалити об’єкт">✕</button></div>').join('');}
+function vvFuelRenderObjects(values){const root=document.getElementById('vvfuel-object-list');if(!root)return;root.innerHTML=(values||[]).map((v,i)=>'<div class="field vvfuel-object-row" style="display:flex;flex-direction:row;align-items:center;gap:8px;margin:7px 0"><button type="button" class="tiny vvfuel-object-grip" onpointerdown="vvFuelObjectDragStart(event,this)" aria-label="Утримуй і переміщуй об’єкт" title="Утримуй і переміщуй">☰</button><input type="text" class="vvfuel-object" placeholder="Назва / адреса об’єкта" value="'+esc(v||'')+'" style="flex:1;min-width:0"><button type="button" class="tiny danger" onclick="vvFuelRemoveObject('+i+')" aria-label="Видалити об’єкт">✕</button></div>').join('');}
 function vvFuelAddObject(value=''){vvFuelObjects=vvFuelGetObjects();vvFuelObjects.push(value);vvFuelRenderObjects(vvFuelObjects);const inputs=document.querySelectorAll('#vvfuel-object-list .vvfuel-object');inputs[inputs.length-1]?.focus();}
 function vvFuelRemoveObject(index){vvFuelObjects=vvFuelGetObjects();vvFuelObjects.splice(index,1);vvFuelRenderObjects(vvFuelObjects);}
 function vvFuelGetObjects(){return Array.from(document.querySelectorAll('#vvfuel-object-list .vvfuel-object')).map(x=>x.value.trim()).filter(Boolean);}
+let vvFuelDragState=null,vvFuelDragTimer=null;
+function vvFuelObjectDragStart(e,handle){if(e.button!==undefined&&e.button!==0)return;e.preventDefault();const row=handle.closest('.vvfuel-object-row');if(!row)return;vvFuelDragState={handle,row,pointerId:e.pointerId,started:false,moved:false};try{handle.setPointerCapture(e.pointerId)}catch(err){}vvFuelDragTimer=setTimeout(()=>{if(vvFuelDragState){vvFuelDragState.started=true;row.classList.add('vvfuel-object-dragging');document.body.classList.add('vvfuel-object-reordering')}},260);}
+function vvFuelObjectDragMove(e){const st=vvFuelDragState;if(!st||e.pointerId!==st.pointerId)return;if(!st.started)return;e.preventDefault();const target=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.vvfuel-object-row');if(!target||target===st.row||target.parentElement!==st.row.parentElement)return;const rect=target.getBoundingClientRect(),before=e.clientY<rect.top+rect.height/2;if(before)target.parentElement.insertBefore(st.row,target);else target.parentElement.insertBefore(st.row,target.nextSibling);st.moved=true;}
+function vvFuelObjectDragEnd(e){const st=vvFuelDragState;if(!st||e.pointerId!==st.pointerId)return;clearTimeout(vvFuelDragTimer);if(st.started)st.row.classList.remove('vvfuel-object-dragging');document.body.classList.remove('vvfuel-object-reordering');vvFuelDragState=null;if(st.moved)vvFuelObjects=vvFuelGetObjects();}
+document.addEventListener('pointermove',vvFuelObjectDragMove,{passive:false});document.addEventListener('pointerup',vvFuelObjectDragEnd);document.addEventListener('pointercancel',vvFuelObjectDragEnd);
 function vvFuelResetForm(){vvFuelEditId=null;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v};set('vvfuel-date',vvFuelToday());set('vvfuel-km','');set('vvfuel-note','');vvFuelObjects=[];vvFuelRenderObjects([]);const b=document.getElementById('vvfuel-save-entry');if(b)b.textContent='Зберегти поїздку';vvFuelPreview();}
 function vvFuelSaveEntry(){vvFuelInit();const date=document.getElementById('vvfuel-date')?.value||vvFuelToday(),km=Number(document.getElementById('vvfuel-km')?.value),objects=vvFuelGetObjects(),note=document.getElementById('vvfuel-note')?.value.trim()||'',s=db.fuelSettings,old=vvFuelEditId?db.fuelEntries.find(x=>x.id===vvFuelEditId):null,cfg=old?{price:old.price,consumption:old.consumption,wear:old.wear}:s;if(!date||!Number.isFinite(km)||km<=0)return vvAlert('Вкажи дату та кілометраж більше нуля');if(cfg.price<=0||cfg.consumption<=0)return vvAlert('Спочатку вкажи та збережи ціну пального і витрату авто');const item={id:vvFuelEditId||('fuel-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)),date,km,objects,note,price:cfg.price,consumption:cfg.consumption,wear:cfg.wear,amount:vvFuelAmount(km,cfg.price,cfg.consumption,cfg.wear)};if(vvFuelEditId){const ix=db.fuelEntries.findIndex(x=>x.id===vvFuelEditId);if(ix>=0)db.fuelEntries[ix]=item;else db.fuelEntries.push(item)}else db.fuelEntries.push(item);save();vvFuelResetForm();vvFuelRender();vvAlert('Поїздку збережено');}
 function vvFuelEdit(id){vvFuelInit();const x=db.fuelEntries.find(x=>x.id===id);if(!x)return;vvFuelEditId=id;document.getElementById('vvfuel-date').value=x.date;document.getElementById('vvfuel-km').value=x.km;const objects=Array.isArray(x.objects)?x.objects.slice():[x.from,x.to].filter(Boolean);vvFuelObjects=objects;vvFuelRenderObjects(objects);document.getElementById('vvfuel-note').value=x.note||'';const b=document.getElementById('vvfuel-save-entry');if(b)b.textContent='Зберегти зміни';vvFuelPreview();document.getElementById('vvfuel-date').scrollIntoView({behavior:'smooth',block:'center'});}
@@ -1937,8 +1943,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_f5eb49fd';
-const VV_VERSION='v0.3.65';
+const VV_BUILD='VVHASH_f2b955ee';
+const VV_VERSION='v0.3.66';
 const vvStartupStatus=document.getElementById('vv-cloud-status');if(vvStartupStatus)vvStartupStatus.textContent='Запуск VV Electric '+VV_VERSION+'…';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
@@ -2040,57 +2046,34 @@ window.addEventListener('pagehide',vvDraftSave);
 let vvInboxItems=[];
 // Inbox reads the same IndexedDB store as the push service worker, without message loops.
 async function vvInboxCall(action='list',id){
- if(action==='delete-all'){
-  const reg=await navigator.serviceWorker.ready.catch(()=>null);
-  if(reg){try{const visible=await reg.getNotifications();visible.forEach(n=>n.close())}catch(e){console.warn('Notification close',e)}}
-  return new Promise((resolve,reject)=>{
-   const req=indexedDB.open('vv-inbox-v1',1);
-   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('messages'))req.result.createObjectStore('messages',{keyPath:'id'})};
-   req.onerror=()=>reject(req.error||Error('Не вдалося відкрити сповіщення'));
-   req.onsuccess=()=>{
-    const db=req.result;let tx;
-    try{tx=db.transaction('messages','readwrite');tx.objectStore('messages').clear()}catch(e){db.close();reject(e);return}
-    tx.onerror=()=>{db.close();reject(tx.error||Error('Не вдалося видалити всі сповіщення'))};
-    tx.oncomplete=()=>{
-     const read=db.transaction('messages','readonly').objectStore('messages').getAll();
-     read.onsuccess=()=>{const result=read.result.sort((a,b)=>b.time-a.time);db.close();resolve(result)};
-     read.onerror=()=>{db.close();reject(read.error||Error('Не вдалося оновити список сповіщень'))};
-    };
-   };
-  });
- }
- const reg=await navigator.serviceWorker.ready;
- const worker=reg.active||navigator.serviceWorker.controller;
- if(worker){
-  const result=await new Promise((resolve,reject)=>{
-   const channel=new MessageChannel();
-   const timeout=setTimeout(()=>{channel.port1.close();reject(Error('Сервіс сповіщень не відповів'))},12000);
-   channel.port1.onmessage=e=>{clearTimeout(timeout);channel.port1.close();resolve(e.data)};
-   try{worker.postMessage({type:'inbox',action,id},[channel.port2])}catch(e){clearTimeout(timeout);channel.port1.close();reject(e)}
-  });
-  if(!result?.ok)throw Error(result?.error||'Не вдалося виконати дію зі сповіщеннями');
-  return Array.isArray(result.items)?result.items:[];
- }
  return new Promise((resolve,reject)=>{
   const req=indexedDB.open('vv-inbox-v1',1);
   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('messages'))req.result.createObjectStore('messages',{keyPath:'id'})};
-  req.onerror=()=>reject(req.error||Error('Не вдалося відкрити повідомлення'));
+  req.onerror=()=>reject(req.error||Error('Не вдалося відкрити сховище сповіщень'));
   req.onsuccess=()=>{
-   const db=req.result;let tx;
-   try{tx=db.transaction('messages',action==='list'?'readonly':'readwrite')}catch(e){db.close();reject(e);return}
-   const store=tx.objectStore('messages');
-   if(action==='delete-all')store.clear();
-   if(action==='delete-one')store.delete(id);
-   if(action==='read-one'){const q=store.get(id);q.onsuccess=()=>{if(q.result){q.result.read=true;store.put(q.result)}}}
-   if(action==='read-all'){const q=store.openCursor();q.onsuccess=()=>{const c=q.result;if(c){c.value.read=true;c.update(c.value);c.continue()}}}
-   tx.onerror=()=>{db.close();reject(tx.error||Error('Помилка збереження'))};
+   const database=req.result;
+   if(!database.objectStoreNames.contains('messages')){database.close();reject(Error('Сховище сповіщень не знайдено'));return}
+   let tx;
+   try{
+    tx=database.transaction('messages',action==='list'?'readonly':'readwrite');
+    const store=tx.objectStore('messages');
+    if(action==='delete-all')store.clear();
+    else if(action==='delete-one')store.delete(id);
+    else if(action==='read-one'){const q=store.get(id);q.onsuccess=()=>{if(q.result){q.result.read=true;store.put(q.result)}}}
+    else if(action==='read-all'){const q=store.openCursor();q.onsuccess=()=>{const c=q.result;if(c){c.value.read=true;c.update(c.value);c.continue()}}}
+    const q=store.getAll();
+    q.onsuccess=()=>{vvInboxItems=q.result.sort((a,b)=>b.time-a.time)};
+    q.onerror=()=>{try{tx.abort()}catch(e){}};
+   }catch(e){database.close();reject(e);return}
    tx.oncomplete=()=>{
-    const read=db.transaction('messages','readonly').objectStore('messages').getAll();
-    read.onsuccess=()=>{db.close();resolve(read.result.sort((a,b)=>b.time-a.time))};
-    read.onerror=()=>{db.close();reject(read.error)};
+    const result=vvInboxItems.slice();database.close();
+    if(action==='delete-all'&&'serviceWorker'in navigator)navigator.serviceWorker.getRegistration().then(reg=>reg?.getNotifications()).then(ns=>ns?.forEach(n=>n.close())).catch(()=>{});
+    resolve(result);
    };
+   tx.onerror=()=>{const error=tx.error||Error('Не вдалося змінити сповіщення');database.close();reject(error)};
+   tx.onabort=()=>{const error=tx.error||Error('Операцію зі сповіщеннями скасовано');database.close();reject(error)};
   };
- })
+ });
 }
 let vvInboxRefreshing=false;async function vvInboxRefresh(){if(vvInboxRefreshing)return;vvInboxRefreshing=true;try{vvInboxItems=await vvInboxCall();vvInboxRender()}catch(e){console.warn('Inbox',e);const list=document.getElementById('vv-inbox-list');if(list)list.textContent='Не вдалося завантажити сповіщення'}finally{vvInboxRefreshing=false}}
 function vvInboxRender(){
@@ -2142,7 +2125,7 @@ document.addEventListener('click',e=>{const p=document.getElementById('vv-accoun
 document.addEventListener('click',e=>{const panel=document.getElementById('vv-roster-panel');if(panel&&!panel.hidden&&!e.target.closest('#vv-roster-panel')&&!e.target.closest('#vv-roster-button')){panel.hidden=true;document.getElementById('vv-roster-button')?.setAttribute('aria-expanded','false')}});
 document.addEventListener('click',e=>{const el=e.target.closest?.('[data-vv-inbox-close]');if(el){e.preventDefault();vvInboxClose()}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){vvInboxClose();const p=document.getElementById('vv-account-popover');if(p)p.hidden=true}});
-async function vvInboxAction(action,id){try{vvInboxItems=await vvInboxCall(action,id);vvInboxRender()}catch(e){console.error('Inbox action',e);const list=document.getElementById('vv-inbox-list');if(list)list.insertAdjacentText('afterbegin','Помилка: '+e.message+' ')}}
-function vvInboxDeleteAll(){if(document.getElementById('vv-inbox-confirm'))return;const overlay=document.createElement('div');overlay.id='vv-inbox-confirm';overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0009;display:grid;place-items:center;padding:20px';overlay.innerHTML='<section role="alertdialog" aria-modal="true" aria-labelledby="vv-confirm-title" style="width:100%;max-width:360px;background:#18191d;color:#fff;border:1px solid #444;border-radius:20px;padding:22px;box-shadow:0 16px 60px #0008"><h3 id="vv-confirm-title" style="margin:0 0 12px">Видалити всі сповіщення?</h3><p style="color:#aaa;margin:0 0 22px">Цю дію неможливо скасувати.</p><div style="display:flex;gap:10px"><button type="button" style="flex:1" data-cancel>Скасувати</button><button type="button" style="flex:1;background:#a82e36;color:white;border:0" data-delete>Видалити</button></div></section>';document.body.append(overlay);overlay.onclick=e=>{if(e.target===overlay||e.target.closest('[data-cancel]'))overlay.remove();else if(e.target.closest('[data-delete]')){overlay.remove();vvInboxAction('delete-all')}};overlay.querySelector('[data-cancel]').focus()}
+async function vvInboxAction(action,id){const list=document.getElementById('vv-inbox-list');try{if(list&&action==='delete-all')list.textContent='Видаляю сповіщення…';vvInboxItems=await vvInboxCall(action,id);vvInboxRender()}catch(e){console.error('Inbox action',e);if(list)list.textContent='Помилка: '+e.message}}
+function vvInboxDeleteAll(){vvInboxAction('delete-all')}
 if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='inbox-open')vvInboxOpen();else if(e.data?.type==='inbox-update')vvInboxRefresh()});window.addEventListener('load',()=>setTimeout(vvInboxRefresh,1500));document.addEventListener('visibilitychange',()=>{if(!document.hidden)vvInboxRefresh()})}
 </script></body></html>
