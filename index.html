@@ -1104,7 +1104,8 @@ const vvPermissionLabels=[
  ['view_all','Перегляд усіх КП'],['edit_own','Редагування власних КП'],
  ['edit_others','Редагування чужих КП'],['delete_quotes','Видалення КП'],
  ['conduct','Проведення КП та списання зі складу'],['payments','Приймання оплат'],
- ['profit','Перегляд собівартості та прибутку'],['stock_receive','Оприбуткування товару на склад'],['stock_edit','Редагування назви, оптової та продажної ціни товару']
+ ['profit','Перегляд собівартості та прибутку'],['stock_receive','Оприбуткування товару на склад'],['stock_edit','Редагування назви, оптової та продажної ціни товару'],
+ ['tab_dashboard','Вкладка: Огляд'],['tab_products','Вкладка: Склад'],['tab_services','Вкладка: Роботи / Доставка'],['tab_stock','Вкладка: Оприбуткування'],['tab_writeoffs','Вкладка: Списання'],['tab_quotes','Вкладка: Комерційні'],['tab_history','Вкладка: Історія'],['tab_settings','Вкладка: Налаштування'],['tab_calculator','Вкладка: Калькулятор'],['tab_fuel','Вкладка: Паливо'],['tab_debts','Вкладка: Борги'],['tab_earnings','Вкладка: Облік коштів'],['tab_deleteProducts','Вкладка: Видалення товарів'],['tab_deye','Вкладка: DEYE'],['tab_telegram','Вкладка: Telegram'],['tab_voltageJournal','Вкладка: Журнал напруги']
 ];
 let vvMembers=[];
 
@@ -1563,7 +1564,7 @@ let vvManagerData={products:[],quotes:[]};
 let vvPermissions={},vvManagerEditing=null,vvManagerItems=[],vvManagerTab='dashboard',vvManagerProductStockFilter='all';
 const vvManagerMoney=n=>(Number(n)||0).toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₴';
 const vvEscape=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function vvManagerGo(tab){vvDraftSave();vvManagerClosePreview();if(!['dashboard','products','services','stock','writeoffs','quotes','history'].includes(tab))return;vvCloseMenu();vvManagerTab=tab;vvManagerScreen(vvManagerData)}
+function vvManagerGo(tab){vvDraftSave();vvManagerClosePreview();if(!tabs.some(x=>x[0]===tab)||!vvPermissions['tab_'+tab])return;if(tab==='writeoffs'&&!vvPermissions.stock_edit)return;vvCloseMenu();vvManagerTab=tab;vvManagerScreen(vvManagerData)}
 
 let vvManagerStationData=[],vvManagerPinnedIds=[],vvManagerStationPrefs={};
 async function vvManagerLoadStations(){const root=document.getElementById('vv-manager-stations');if(!root)return;root.textContent='Завантаження станцій…';try{const d=await vvTeam('my-stations');vvManagerStationData=d.stations||[];vvManagerPinnedIds=d.pinned_station_ids||[];vvManagerStationPrefs=d.notification_preferences||{};vvManagerRenderStations()}catch(e){root.textContent='Не вдалося завантажити станції: '+e.message}}
@@ -1586,9 +1587,9 @@ function vvManagerPrintFuel(){const list=(vvManagerData.fuelEntries||[]).slice()
 function vvManagerScreen(payload){
  document.body.classList.remove('vv-manager-preview-open');
  vvManagerData=payload;const p=payload.products||[],q=payload.quotes||[];
- document.getElementById('nav').innerHTML=[['dashboard','Огляд'],['products','Склад'],['services','Роботи / Доставка'],['stock','Оприбуткування'],['writeoffs','Списання'],['quotes','Комерційні'],['history','Історія'],['settings','Налаштування']].filter(([id])=>id!=='writeoffs'||vvPermissions.stock_edit).map(([id,title])=>'<button class="'+(vvManagerTab===id?'active':'')+'" onclick="vvManagerGo(\''+id+'\')">'+title+'</button>').join('');
+ document.getElementById('nav').innerHTML=tabs.filter(([id])=>vvPermissions['tab_'+id]&&(id!=='writeoffs'||vvPermissions.stock_edit)).sort((a,b)=>a[1].localeCompare(b[1],'uk')).map(([id,title])=>'<button class="'+(vvManagerTab===id?'active':'')+'" onclick="vvManagerGo(\''+id+'\')">'+title+'</button>').join('');
  let html='';
- if(vvManagerTab==='settings'){html='<div class="panel"><h2>Налаштування</h2><p><strong>Версія застосунку: VV Electric '+VV_VERSION+'</strong></p><p class="note">Оновлення застосунку — кнопка «Оновити» внизу екрана.</p></div>';}else if(vvManagerTab==='dashboard'){
+ if(vvManagerTab==='settings'){html='<div class="panel"><h2>Налаштування</h2><p><strong>Версія застосунку: VV Electric '+VV_VERSION+'</strong></p><p class="note">Оновлення застосунку — кнопка «Оновити» внизу екрана.</p><h3>Мої станції DEYE</h3><p class="note">Закріплення та сповіщення зберігаються окремо для цього акаунта.</p><div class="actions"><button class="primary" onclick="vvManagerEnablePush()">Увімкнути push-сповіщення</button><button onclick="vvManagerLoadStations()">Оновити список станцій</button><button onclick="vvManagerSaveStations()">Зберегти налаштування</button></div><div id="vv-manager-stations">Завантаження станцій…</div><p id="vv-manager-stations-status" class="note"></p></div>';setTimeout(vvManagerLoadStations,0);}else if(vvManagerTab==='dashboard'){
  const goods=p.filter(x=>x.type==='Товар'),works=p.filter(x=>x.type==='Робота');
  const stockCount=goods.filter(x=>Number(x.stock||0)!==0).length;
  const conducted=q.filter(x=>x.status==='Проведено'||x.status==='Оплачено').length;
@@ -1605,7 +1606,7 @@ function vvManagerScreen(payload){
  const goods=p.filter(x=>x.type==='Товар').filter(x=>{const stock=Number(x.stock)||0;return vvManagerProductStockFilter==='available'?stock>=1:vvManagerProductStockFilter==='negative'?stock<0:true});
  html='<div class="panel"><div class="toolbar"><h2>Склад</h2><select aria-label="Фільтр складу" onchange="vvManagerProductStockFilter=this.value;vvManagerScreen(vvManagerData)"><option value="all" '+(vvManagerProductStockFilter==='all'?'selected':'')+'>Усі товари</option><option value="available" '+(vvManagerProductStockFilter==='available'?'selected':'')+'>Залишок ≥ 1</option><option value="negative" '+(vvManagerProductStockFilter==='negative'?'selected':'')+'>Від’ємний залишок</option></select></div><div class="tablewrap"><table><tr><th>Назва</th><th>Одиниця</th><th>Залишок</th><th>Ціна продажу, ₴</th></tr>'+goods.map(x=>'<tr><td>'+vvEscape(x.name)+'</td><td>'+vvEscape(x.unit)+'</td><td>'+vvEscape(x.stock??0)+'</td><td>'+Number(x.price||0).toFixed(2)+'</td></tr>').join('')+'</table></div></div>';
  }
- else html='<div class="panel"><h2>'+(vvManagerTab==='services'?'Роботи':'Товари')+'</h2><div class="tablewrap"><table><tr><th>Назва</th><th>Одиниця</th><th>Ціна продажу, ₴</th></tr>'+p.filter(x=>x.type===(vvManagerTab==='services'?'Робота':'Товар')).map(x=>'<tr><td>'+vvEscape(x.name)+'</td><td>'+vvEscape(x.unit)+'</td><td>'+Number(x.price||0).toFixed(2)+'</td></tr>').join('')+'</table></div></div>';
+ else if(['calculator','fuel','debts','earnings','deleteProducts','deye','telegram','voltageJournal'].includes(vvManagerTab))html=vvManagerExtraPage(vvManagerTab,p,q,payload);else html='<div class="panel"><h2>'+(vvManagerTab==='services'?'Роботи':'Товари')+'</h2><div class="tablewrap"><table><tr><th>Назва</th><th>Одиниця</th><th>Ціна продажу, ₴</th></tr>'+p.filter(x=>x.type===(vvManagerTab==='services'?'Робота':'Товар')).map(x=>'<tr><td>'+vvEscape(x.name)+'</td><td>'+vvEscape(x.unit)+'</td><td>'+Number(x.price||0).toFixed(2)+'</td></tr>').join('')+'</table></div></div>';
  document.getElementById('app').innerHTML=(vvManagerTab==='quotes'?'<div id="vv-local-drafts">'+vvDraftList(true)+'</div>':'')+html+'<div id="vv-manager-preview"></div><div id="vv-manager-editor"></div>';
 }
 
