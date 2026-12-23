@@ -447,26 +447,40 @@ async function vvIssuePayout(){
  db.employeePayouts.push({id:crypto.randomUUID(),recipient,amount,currency,originalAmount,exchangeRate,date:stamp(),note,...(selectedQuote?{quoteId:selectedQuote.id,quoteNumber:quoteNumber(selectedQuote.id)}:{})});
  save();render();
 }
-async function vvEditPayout(id){
+function vvEditPayout(id){
  if(vvRole!=='admin'||!vvReady||vvSaving||vvDirty||vvBlocked)return vvAlert('Дочекайтеся синхронізації даних');
  const row=(db.employeePayouts||[]).find(x=>String(x.id)===String(id));if(!row)return vvAlert('Видачу не знайдено');
- const recipient=await vvPrompt('Кому видано?',row.recipient||'');if(recipient===null)return;
- const amountText=await vvPrompt('Сума у вибраній валюті:',String(row.originalAmount??row.amount??''));if(amountText===null)return;
- const originalAmount=Number(String(amountText).replace(',','.'));
- const currencyText=await vvPrompt('Валюта: UAH, USD або EUR',row.currency||'UAH');if(currencyText===null)return;
- const currency=String(currencyText).trim().toUpperCase();if(!['UAH','USD','EUR'].includes(currency))return vvAlert('Доступні валюти: UAH, USD або EUR');
- let exchangeRate=1;
- if(currency!=='UAH'){const rateText=await vvPrompt('Курс, грн за 1 одиницю',String(row.exchangeRate||''));if(rateText===null)return;exchangeRate=Number(String(rateText).replace(',','.'));}
- const note=await vvPrompt('За що видано (для КП прив’язка залишиться)',row.note||'');if(note===null)return;
- if(!String(recipient).trim()||!Number.isFinite(originalAmount)||originalAmount<=0||!Number.isFinite(exchangeRate)||exchangeRate<=0)return vvAlert('Перевір ПІБ, суму та курс');
- const amount=Math.round(originalAmount*exchangeRate*100)/100;
- const gross=vvEarningsRows().reduce((sum,x)=>sum+x.profit,0);
- const otherPayouts=(db.employeePayouts||[]).filter(x=>String(x.id)!==String(id)).reduce((sum,x)=>sum+(Number(x.amount)||0),0);
- const cash=(db.cashLedger||[]).reduce((sum,x)=>sum+(x.kind==='in'?1:-1)*(Number(x.amount)||0),0);
- if(amount>gross-otherPayouts+cash+0.001)return vvAlert('Після редагування сума видач перевищить доступний залишок');
- if(!await vvConfirm('Зберегти зміни у видачі '+money(amount)+'?'))return;
- Object.assign(row,{recipient:String(recipient).trim(),originalAmount,currency,exchangeRate,amount,note:String(note).trim().slice(0,500)});
- save();render();
+ vvClosePayoutEdit();
+ const quotes=(db.quotes||[]).filter(q=>q.status!=='Чернетка').sort((a,b)=>Number(b.id)-Number(a.id));
+ const linked=quotes.find(q=>String(q.id)===String(row.quoteId));
+ const source=linked?'quote':'note';
+ const quoteOptions=quotes.map(q=>'<option value="'+esc(q.id)+'" '+(linked&&String(q.id)===String(linked.id)?'selected':'')+'>'+esc(quoteNumber(q.id))+' · '+esc(q.client||'Без назви')+' · '+(quoteIsPaid(q)?'Оплачено':'Проведено')+'</option>').join('');
+ const modal=document.createElement('div');modal.id='vv-payout-edit-modal';modal.className='vvfuel-detail-overlay vv-payout-edit-overlay';
+ modal.addEventListener('click',e=>{if(e.target===modal)vvClosePayoutEdit()});
+ modal.innerHTML='<section class="vvfuel-detail-card vv-payout-edit-card" role="dialog" aria-modal="true" aria-label="Редагування видачі"><div class="vvfuel-detail-head"><h2>Редагування видачі</h2><button type="button" onclick="vvClosePayoutEdit()">✕</button></div><div class="grid"><div class="field"><label>Кому видано</label><input id="vvpe-recipient" maxlength="160" value="'+esc(row.recipient||'')+'"></div><div class="field"><label>Дата видачі</label><input value="'+esc(row.date||'')+'" disabled></div><div class="field"><label>Сума</label><input id="vvpe-amount" type="number" min="0.01" step="0.01" value="'+esc(row.originalAmount??row.amount??'')+'"></div><div class="field"><label>Валюта</label><select id="vvpe-currency" onchange="vvPayoutEditCurrency()"><option value="UAH" '+((row.currency||'UAH')==='UAH'?'selected':'')+'>UAH — гривня</option><option value="USD" '+(row.currency==='USD'?'selected':'')+'>USD — долар</option><option value="EUR" '+(row.currency==='EUR'?'selected':'')+'>EUR — євро</option></select></div><div class="field" id="vvpe-rate-wrap" '+((row.currency||'UAH')==='UAH'?'hidden':'')+'><label>Курс, грн за 1 одиницю</label><input id="vvpe-rate" type="number" min="0.0001" step="any" value="'+esc(row.exchangeRate||1)+'"></div><div class="field" style="grid-column:1/-1"><label>Прив’язка до КП</label><select id="vvpe-source" onchange="vvPayoutEditSourceChange()"><option value="note" '+(source==='note'?'selected':'')+'>Без прив’язки — вказати вручну</option><option value="quote" '+(source==='quote'?'selected':'')+'>Прив’язати до проведеної або оплаченої КП</option></select></div><div class="field" id="vvpe-quote-wrap" style="grid-column:1/-1" '+(source==='quote'?'':'hidden')+'><label>Вибери КП</label><select id="vvpe-quote"><option value="">Оберіть КП</option>'+quoteOptions+'</select></div><div class="field" id="vvpe-note-wrap" style="grid-column:1/-1" '+(source==='note'?'':'hidden')+'><label>За що видано</label><input id="vvpe-note" maxlength="500" value="'+esc(row.note||'')+'" placeholder="Наприклад: аванс, зарплата, пальне"></div></div><p class="note" id="vvpe-preview">Сума списання: '+money(row.amount)+'</p><div class="vvfuel-detail-actions"><button type="button" class="primary" onclick="vvSavePayoutEdit('+JSON.stringify(String(id))+')">Зберегти зміни</button><button type="button" onclick="vvClosePayoutEdit()">Скасувати</button></div></section>';
+ document.body.append(modal);
+ const style=document.getElementById('vv-payout-edit-style')||document.createElement('style');style.id='vv-payout-edit-style';style.textContent='.vv-payout-edit-overlay{z-index:16000!important;align-items:center!important}.vv-payout-edit-card{width:min(760px,100%);max-height:94dvh;overflow:auto}.vv-payout-edit-card .grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.vv-payout-edit-card .field input,.vv-payout-edit-card .field select{width:100%}.vv-payout-edit-card .vvfuel-detail-actions{position:sticky;bottom:-18px;background:#202022;padding:14px 0 4px;z-index:2}@media(max-width:600px){.vv-payout-edit-overlay{padding:8px!important;align-items:stretch!important}.vv-payout-edit-card{max-height:100%;width:100%;border-radius:14px;padding:16px}.vv-payout-edit-card .grid{grid-template-columns:1fr}}';if(!style.parentNode)document.head.append(style);
+ const update=()=>{const c=document.getElementById('vvpe-currency'),w=document.getElementById('vvpe-rate-wrap');if(c&&w)w.hidden=c.value==='UAH';vvPayoutEditPreview()};['vvpe-amount','vvpe-rate','vvpe-currency'].forEach(k=>document.getElementById(k)?.addEventListener('input',update));update();
+}
+function vvClosePayoutEdit(){document.getElementById('vv-payout-edit-modal')?.remove()}
+function vvPayoutEditCurrency(){const c=document.getElementById('vvpe-currency'),w=document.getElementById('vvpe-rate-wrap');if(c&&w)w.hidden=c.value==='UAH';vvPayoutEditPreview()}
+function vvPayoutEditPreview(){const amount=Number(document.getElementById('vvpe-amount')?.value)||0,currency=document.getElementById('vvpe-currency')?.value||'UAH',rate=currency==='UAH'?1:Number(document.getElementById('vvpe-rate')?.value)||0,el=document.getElementById('vvpe-preview');if(el)el.textContent='Сума списання: '+money(Math.round(amount*rate*100)/100)}
+function vvPayoutEditSourceChange(){const source=document.getElementById('vvpe-source')?.value||'note',q=document.getElementById('vvpe-quote-wrap'),n=document.getElementById('vvpe-note-wrap');if(q)q.hidden=source!=='quote';if(n)n.hidden=source==='quote'}
+async function vvSavePayoutEdit(id){
+ if(vvRole!=='admin'||!vvReady||vvSaving||vvDirty||vvBlocked)return vvAlert('Дочекайтеся синхронізації даних');
+ const row=(db.employeePayouts||[]).find(x=>String(x.id)===String(id));if(!row)return vvAlert('Видачу не знайдено');
+ const recipient=(document.getElementById('vvpe-recipient')?.value||'').trim(),originalAmount=Number(document.getElementById('vvpe-amount')?.value),currency=document.getElementById('vvpe-currency')?.value||'UAH',exchangeRate=currency==='UAH'?1:Number(document.getElementById('vvpe-rate')?.value),amount=Math.round(originalAmount*exchangeRate*100)/100;
+ if(!recipient||!Number.isFinite(originalAmount)||originalAmount<=0||!Number.isFinite(exchangeRate)||exchangeRate<=0)return vvAlert('Перевір ПІБ, суму та курс');
+ const source=document.getElementById('vvpe-source')?.value||'note',quoteId=source==='quote'?document.getElementById('vvpe-quote')?.value:'',quote=source==='quote'?(db.quotes||[]).find(q=>String(q.id)===String(quoteId)&&q.status!=='Чернетка'):null;
+ if(source==='quote'&&!quote)return vvAlert('Оберіть проведену або оплачену КП');
+ const note=source==='quote'?'Видача за КП '+quoteNumber(quote.id)+' · '+(quote.client||'Без назви'):(document.getElementById('vvpe-note')?.value||'').trim();
+ if(source==='note'&&!note)return vvAlert('Вкажіть, за що видано');
+ const gross=vvEarningsRows().reduce((sum,x)=>sum+x.profit,0),other=(db.employeePayouts||[]).filter(x=>String(x.id)!==String(id)).reduce((sum,x)=>sum+(Number(x.amount)||0),0),cash=(db.cashLedger||[]).reduce((sum,x)=>(sum+(x.kind==='in'?1:-1)*(Number(x.amount)||0)),0);
+ if(amount>gross-other+cash+0.001)return vvAlert('Після редагування сума видач перевищить доступний залишок');
+ if(!await vvConfirm('Зберегти зміни у видачі '+money(amount)+(quote?' та прив’язати її до КП '+quoteNumber(quote.id):'')+'?'))return;
+ Object.assign(row,{recipient,originalAmount,currency,exchangeRate,amount,note:String(note).slice(0,500)});
+ if(quote){row.quoteId=quote.id;row.quoteNumber=quoteNumber(quote.id)}else{delete row.quoteId;delete row.quoteNumber}
+ save();vvClosePayoutEdit();render();
 }
 async function vvDeletePayout(id){
  if(vvRole!=='admin'||!vvReady||vvSaving||vvDirty||vvBlocked)return vvAlert('Дочекайтеся синхронізації даних');
