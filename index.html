@@ -297,6 +297,15 @@ let db=fresh();let tab='dashboard',search='',quoteItems=[],editQuote=null,picker
 function save(){if(vvRole==='admin'){vvOfflinePending=true;vvQueueLocalSave(true);vvOfflineUI();}cloudSave(); }const money=n=>(+n||0).toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₴';const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const get=id=>db.products.find(p=>p.id===+id);const base=p=>p.cost*(p.currency==='USD'?db.rate:1);const sell=p=>base(p)*(1+p.markup/100);const stamp=()=>new Date().toLocaleString('uk-UA');const alpha=(a,b)=>a.name.localeCompare(b.name,'uk',{sensitivity:'base',numeric:true});const section=x=>x.type==='Товар'?'Матеріали':(x.type==='Доставка'||/достав|перевез|транспорт/i.test(x.name))?'Доставка':'Роботи';
 
 let vvTelegramLinks=[],vvTelegramUsername='',vvTelegramBusy=false,vvTelegramSyncedSignature='';
+async function vvTelegramAttachSubscribers(links){
+ const {data,error}=await vvClient.rpc('vv_telegram_admin_list_subscribers');
+ if(error)throw error;
+ const subscribers=data||[];
+ return (links||[]).map(link=>{
+  const people=subscribers.filter(person=>person.link_id===link.id).map(person=>({id:person.subscriber_id,username:person.username,first_name:person.first_name,subscribed_at:person.subscribed_at}));
+  return {...link,subscribers:people,subscriber_count:people.length};
+ });
+}
 async function vvTelegramRequest(action,data={}){
  const {data:{session}}=await vvClient.auth.getSession();if(!session)throw Error('Потрібен вхід');
  const response=await fetch(VV_URL+'/functions/v1/vv-telegram',{method:'POST',headers:{'Content-Type':'application/json','apikey':VV_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...data}),cache:'no-store'});
@@ -309,8 +318,8 @@ function vvTelegramRenderLinks(){
  root.innerHTML=list.length?list.map(x=>{
   const people=Array.isArray(x.subscribers)?x.subscribers:[];
   const count=Number(x.subscriber_count??(Array.isArray(x.subscribers)?people.length:x.subscribers)??0);
-  const peopleHtml=people.length?'<div class="note" style="margin-top:6px">Підписані: '+people.map(s=>esc(s.first_name||s.username||'Без імені')+(s.username?' (@'+esc(s.username)+')':'')).join(', ')+'</div>':'';
-  return '<div class="panel" style="margin:10px 0;padding:12px"><b>'+esc(x.station_address||x.station_name||x.station_id)+'</b><div class="note">'+(x.station_name&&x.station_name!==x.station_address?'Назва: '+esc(x.station_name)+' · ':'')+'Підписників: '+count+' · '+(x.active?'Активне':'Відкликане')+'</div>'+peopleHtml+(x.active&&x.url?'<div class="actions"><button class="primary" data-url="'+esc(x.url)+'" onclick="vvTelegramCopy(this.dataset.url)">Копіювати посилання</button><button class="danger" data-id="'+esc(x.id)+'" onclick="vvTelegramRevoke(this.dataset.id)">Деактивувати посилання</button></div>':'<span class="note">Посилання відкликано</span>')+'</div>';
+  const peopleHtml=people.length?'<div style="margin-top:8px"><b>Підписані:</b>'+people.map(person=>'<div class="actions" style="align-items:center;margin-top:6px"><span>'+esc(person.first_name||person.username||'Без імені')+(person.username?' (@'+esc(person.username)+')':'')+'</span><button class="danger" data-id="'+esc(person.id)+'" onclick="vvTelegramRemoveSubscriber(this.dataset.id)">Видалити підписника</button></div>').join('')+'</div>':'<div class="note" style="margin-top:6px">Підписників немає</div>';
+  return '<div class="panel" style="margin:10px 0;padding:12px"><b>'+esc(x.station_address||x.station_name||x.station_id)+'</b><div class="note">'+(x.station_name&&x.station_name!==x.station_address?'Назва: '+esc(x.station_name)+' · ':'')+'Підписників: '+count+' · '+(x.active?'Активне':'Відкликане')+'</div>'+peopleHtml+(x.active&&x.url?'<button class="primary" data-url="'+esc(x.url)+'" onclick="vvTelegramCopy(this.dataset.url)">Копіювати посилання</button>':'<span class="note">Посилання відкликано</span>')+'</div>';
  }).join(''):'За цим запитом станцій не знайдено.'
 }
 function vvTelegramPage(){
@@ -331,7 +340,7 @@ async function vvTelegramSyncStations(){
   const r=await vvTelegramRequest('sync-links',{stations});
   vvTelegramSyncedSignature=signature;
   const list=await vvTelegramRequest('list-links');
-  vvTelegramLinks=list.links||[];vvTelegramUsername=list.username||r.username||vvTelegramUsername;
+  vvTelegramLinks=await vvTelegramAttachSubscribers(list.links||[]);vvTelegramUsername=list.username||r.username||vvTelegramUsername;
   const status=document.getElementById('vv-telegram-status');if(status)status.textContent='Бот: @'+vvTelegramUsername+' · Станцій: '+vvTelegramLinks.length;
   vvTelegramRenderLinks();
  }catch(e){const root=document.getElementById('vv-telegram-links');if(root)root.textContent='Не вдалося синхронізувати станції: '+(e.message||e);}
@@ -340,21 +349,23 @@ async function vvTelegramLoad(){
  const root=document.getElementById('vv-telegram-links');if(!root||vvTelegramBusy)return;
  vvTelegramBusy=true;root.textContent='Завантаження…';
  try{
-  const r=await vvTelegramRequest('list-links');vvTelegramLinks=r.links||[];vvTelegramUsername=r.username||vvTelegramUsername;
+  const r=await vvTelegramRequest('list-links');vvTelegramLinks=await vvTelegramAttachSubscribers(r.links||[]);vvTelegramUsername=r.username||vvTelegramUsername;
   const status=document.getElementById('vv-telegram-status');if(status)status.textContent=vvTelegramUsername?'Бот: @'+vvTelegramUsername:'Бот ще не підключено';
   vvTelegramRenderLinks();
  }catch(e){root.textContent='Помилка: '+(e.message||e);}
  finally{vvTelegramBusy=false;}
  if(vvDeyeData.length)await vvTelegramSyncStations();
 }
-async function vvTelegramRevoke(id){
+async function vvTelegramRemoveSubscriber(id){
  if(!id)return;
- if(!confirm('Деактивувати посилання цієї станції? Нові користувачі не зможуть підписатися, а поточні підписники цієї станції будуть відключені.'))return;
+ if(!confirm('Видалити цього підписника лише з цієї станції? Його підписки на інші станції залишаться.'))return;
  try{
-  await vvTelegramRequest('revoke-link',{id});
-  vvToast('Посилання деактивовано');
+  const {data,error}=await vvClient.rpc('vv_telegram_admin_remove_subscriber',{p_subscriber_id:id});
+  if(error)throw error;
+  if(data!==true)throw new Error('Активного підписника не знайдено');
+  vvToast('Підписника видалено зі станції');
   await vvTelegramLoad();
- }catch(e){vvToast('Не вдалося деактивувати посилання: '+(e.message||e));}
+ }catch(e){vvToast('Не вдалося видалити підписника: '+(e.message||e));}
 }
 async function vvTelegramCopy(value){try{await navigator.clipboard.writeText(value);vvToast('Посилання скопійовано');}catch{vvToast('Не вдалося скопіювати посилання');}}
 async function vvTelegramRevoke(id){
