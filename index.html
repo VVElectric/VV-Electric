@@ -306,7 +306,12 @@ function vvTelegramRenderLinks(){
  const root=document.getElementById('vv-telegram-links');if(!root)return;
  const q=(document.getElementById('vv-telegram-search')?.value||'').trim().toLocaleLowerCase('uk-UA');
  const list=vvTelegramLinks.filter(x=>(String(x.station_address||'')+' '+String(x.station_name||'')+' '+String(x.station_id||'')).toLocaleLowerCase('uk-UA').includes(q));
- root.innerHTML=list.length?list.map(x=>'<div class="panel" style="margin:10px 0;padding:12px"><b>'+esc(x.station_address||x.station_name||x.station_id)+'</b><div class="note">'+(x.station_name&&x.station_name!==x.station_address?'Назва: '+esc(x.station_name)+' · ':'')+'Підписників: '+Number(x.subscribers||0)+' · '+(x.active?'Активне':'Відкликане')+'</div>'+(x.active&&x.url?'<button class="primary" data-url="'+esc(x.url)+'" onclick="vvTelegramCopy(this.dataset.url)">Копіювати посилання</button>':'<span class="note">Посилання відкликано</span>')+'</div>').join(''):'За цим запитом станцій не знайдено.';
+ root.innerHTML=list.length?list.map(x=>{
+  const people=Array.isArray(x.subscribers)?x.subscribers:[];
+  const count=Number(x.subscriber_count??(Array.isArray(x.subscribers)?people.length:x.subscribers)??0);
+  const peopleHtml=people.length?'<div class="note" style="margin-top:6px">Підписані: '+people.map(s=>esc(s.first_name||s.username||'Без імені')+(s.username?' (@'+esc(s.username)+')':'')).join(', ')+'</div>':'';
+  return '<div class="panel" style="margin:10px 0;padding:12px"><b>'+esc(x.station_address||x.station_name||x.station_id)+'</b><div class="note">'+(x.station_name&&x.station_name!==x.station_address?'Назва: '+esc(x.station_name)+' · ':'')+'Підписників: '+count+' · '+(x.active?'Активне':'Відкликане')+'</div>'+peopleHtml+(x.active&&x.url?'<button class="primary" data-url="'+esc(x.url)+'" onclick="vvTelegramCopy(this.dataset.url)">Копіювати посилання</button>':'<span class="note">Посилання відкликано</span>')+'</div>';
+ }).join(''):'За цим запитом станцій не знайдено.'
 }
 function vvTelegramPage(){
  if(vvRole!=='admin')return '<div class="panel">Доступ лише адміністратору</div>';
