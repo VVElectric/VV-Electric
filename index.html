@@ -329,7 +329,9 @@ async function vvTelegramSyncStations(){
  if(signature===vvTelegramSyncedSignature)return;
  try{
   const r=await vvTelegramRequest('sync-links',{stations});
-  vvTelegramSyncedSignature=signature;vvTelegramLinks=r.links||[];vvTelegramUsername=r.username||vvTelegramUsername;
+  vvTelegramSyncedSignature=signature;
+  const list=await vvTelegramRequest('list-links');
+  vvTelegramLinks=list.links||[];vvTelegramUsername=list.username||r.username||vvTelegramUsername;
   const status=document.getElementById('vv-telegram-status');if(status)status.textContent='Бот: @'+vvTelegramUsername+' · Станцій: '+vvTelegramLinks.length;
   vvTelegramRenderLinks();
  }catch(e){const root=document.getElementById('vv-telegram-links');if(root)root.textContent='Не вдалося синхронізувати станції: '+(e.message||e);}
