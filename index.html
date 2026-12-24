@@ -297,6 +297,7 @@ let db=fresh();let tab='dashboard',search='',quoteItems=[],editQuote=null,picker
 function save(){if(vvRole==='admin'){vvOfflinePending=true;vvQueueLocalSave(true);vvOfflineUI();}cloudSave(); }const money=n=>(+n||0).toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₴';const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const get=id=>db.products.find(p=>p.id===+id);const base=p=>p.cost*(p.currency==='USD'?db.rate:1);const sell=p=>base(p)*(1+p.markup/100);const stamp=()=>new Date().toLocaleString('uk-UA');const alpha=(a,b)=>a.name.localeCompare(b.name,'uk',{sensitivity:'base',numeric:true});const section=x=>x.type==='Товар'?'Матеріали':(x.type==='Доставка'||/достав|перевез|транспорт/i.test(x.name))?'Доставка':'Роботи';
 
 let vvTelegramLinks=[],vvTelegramUsername='',vvTelegramBusy=false,vvTelegramSyncedSignature='';
+let vvTelegramExpandedStationId='';
 async function vvTelegramAttachSubscribers(links){
  const {data,error}=await vvClient.rpc('vv_telegram_admin_list_subscribers');
  if(error)throw error;
@@ -311,6 +312,7 @@ async function vvTelegramRequest(action,data={}){
  const response=await fetch(VV_URL+'/functions/v1/vv-telegram',{method:'POST',headers:{'Content-Type':'application/json','apikey':VV_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...data}),cache:'no-store'});
  const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||'Помилка Telegram');return result;
 }
+function vvTelegramToggleStation(id){vvTelegramExpandedStationId=vvTelegramExpandedStationId===String(id)?'':String(id);vvTelegramRenderLinks()}
 function vvTelegramRenderLinks(){
  const root=document.getElementById('vv-telegram-links');if(!root)return;
  const q=(document.getElementById('vv-telegram-search')?.value||'').trim().toLocaleLowerCase('uk-UA');
@@ -318,10 +320,13 @@ function vvTelegramRenderLinks(){
  root.innerHTML=list.length?list.map(x=>{
   const people=Array.isArray(x.subscribers)?x.subscribers:[];
   const count=Number(x.subscriber_count??(Array.isArray(x.subscribers)?people.length:x.subscribers)??0);
-  const peopleHtml=people.length?'<div style="margin-top:8px"><b>Підписані:</b>'+people.map(person=>'<div class="actions" style="align-items:center;margin-top:6px"><span>'+esc(person.first_name||person.username||'Без імені')+(person.username?' (@'+esc(person.username)+')':'')+'</span><button class="danger" data-id="'+esc(person.id)+'" onclick="vvTelegramRemoveSubscriber(this.dataset.id)">Видалити підписника</button></div>').join('')+'</div>':'<div class="note" style="margin-top:6px">Підписників немає</div>';
-  return '<div class="panel" style="margin:10px 0;padding:12px"><b>'+esc(x.station_address||x.station_name||x.station_id)+'</b><div class="note">'+(x.station_name&&x.station_name!==x.station_address?'Назва: '+esc(x.station_name)+' · ':'')+'Підписників: '+count+' · '+(x.active?'Активне':'Відкликане')+'</div>'+peopleHtml+(x.active&&x.url?'<button class="primary" data-url="'+esc(x.url)+'" onclick="vvTelegramCopy(this.dataset.url)">Копіювати посилання</button>':'<span class="note">Посилання відкликано</span>')+'</div>';
+  const stationKey=String(x.id??x.link_id??x.station_id??'');
+  const expanded=vvTelegramExpandedStationId===stationKey;
+  const peopleHtml=people.length?'<div style="margin-top:12px"><b>Учасники</b>'+people.map(person=>'<div class="actions" style="align-items:center;justify-content:space-between;margin-top:8px;padding:9px 0;border-top:1px solid #393939"><span>'+esc(person.first_name||person.username||'Без імені')+(person.username?' (@'+esc(person.username)+')':'')+'</span><button class="danger" data-id="'+esc(person.id)+'" onclick="event.stopPropagation();vvTelegramRemoveSubscriber(this.dataset.id)">Видалити підписника</button></div>').join('')+'</div>':'<div class="note" style="margin-top:12px">Підписників немає</div>';
+  return '<div class="panel" style="margin:10px 0;padding:0;overflow:hidden"><button type="button" onclick="vvTelegramToggleStation(\''+esc(stationKey)+'\')" aria-expanded="'+(expanded?'true':'false')+'" style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:14px;background:transparent;border:0;border-radius:0"><span style="min-width:0"><b style="display:block;white-space:normal">'+esc(x.station_address||x.station_name||x.station_id)+'</b><span class="note" style="display:block;margin-top:5px">'+(x.station_name&&x.station_name!==x.station_address?'Назва: '+esc(x.station_name)+' · ':'')+'Учасників: '+count+' · '+(x.active?'Активне':'Відкликане')+'</span></span><span aria-hidden="true" style="font-size:20px;color:#ffca42;flex:none">'+(expanded?'⌃':'⌄')+'</span></button>'+(expanded?'<div style="padding:0 14px 14px;border-top:1px solid #393939">'+(x.active&&x.url?'<button class="primary" style="margin-top:12px" data-url="'+esc(x.url)+'" onclick="event.stopPropagation();vvTelegramCopy(this.dataset.url)">Копіювати посилання</button>':'<div class="note" style="margin-top:12px">Посилання відкликано</div>')+peopleHtml+'</div>':'')+'</div>';
  }).join(''):'За цим запитом станцій не знайдено.'
 }
+
 function vvTelegramPage(){
  if(vvRole!=='admin')return '<div class="panel">Доступ лише адміністратору</div>';
  return '<div class="panel"><h2>✈️ Telegram-сповіщення</h2><p class="note">Посилання автоматично створюються для всіх станцій Deye. Нові станції додаються після оновлення списку. Знайди потрібну станцію за адресою та скопіюй її посилання.</p><div class="actions"><button class="primary" onclick="vvTelegramSetup()">Підключити / перевірити бота</button><button onclick="vvTelegramLoad()">Оновити список станцій</button><span id="vv-telegram-status" class="note">'+(vvTelegramUsername?'Бот: @'+esc(vvTelegramUsername):'Бот ще не підключено')+'</span></div><div class="field"><label>Пошук за адресою або назвою</label><input id="vv-telegram-search" type="search" placeholder="Введи адресу станції…" oninput="vvTelegramRenderLinks()"></div><div id="vv-telegram-links" class="note">Завантаження станцій…</div></div>';
