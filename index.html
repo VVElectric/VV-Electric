@@ -310,7 +310,7 @@ function vvTelegramRenderLinks(){
   const people=Array.isArray(x.subscribers)?x.subscribers:[];
   const count=Number(x.subscriber_count??(Array.isArray(x.subscribers)?people.length:x.subscribers)??0);
   const peopleHtml=people.length?'<div class="note" style="margin-top:6px">Підписані: '+people.map(s=>esc(s.first_name||s.username||'Без імені')+(s.username?' (@'+esc(s.username)+')':'')).join(', ')+'</div>':'';
-  return '<div class="panel" style="margin:10px 0;padding:12px"><b>'+esc(x.station_address||x.station_name||x.station_id)+'</b><div class="note">'+(x.station_name&&x.station_name!==x.station_address?'Назва: '+esc(x.station_name)+' · ':'')+'Підписників: '+count+' · '+(x.active?'Активне':'Відкликане')+'</div>'+peopleHtml+(x.active&&x.url?'<button class="primary" data-url="'+esc(x.url)+'" onclick="vvTelegramCopy(this.dataset.url)">Копіювати посилання</button>':'<span class="note">Посилання відкликано</span>')+'</div>';
+  return '<div class="panel" style="margin:10px 0;padding:12px"><b>'+esc(x.station_address||x.station_name||x.station_id)+'</b><div class="note">'+(x.station_name&&x.station_name!==x.station_address?'Назва: '+esc(x.station_name)+' · ':'')+'Підписників: '+count+' · '+(x.active?'Активне':'Відкликане')+'</div>'+peopleHtml+(x.active&&x.url?'<div class="actions"><button class="primary" data-url="'+esc(x.url)+'" onclick="vvTelegramCopy(this.dataset.url)">Копіювати посилання</button><button class="danger" data-id="'+esc(x.id)+'" onclick="vvTelegramRevoke(this.dataset.id)">Деактивувати посилання</button></div>':'<span class="note">Посилання відкликано</span>')+'</div>';
  }).join(''):'За цим запитом станцій не знайдено.'
 }
 function vvTelegramPage(){
@@ -346,6 +346,15 @@ async function vvTelegramLoad(){
  }catch(e){root.textContent='Помилка: '+(e.message||e);}
  finally{vvTelegramBusy=false;}
  if(vvDeyeData.length)await vvTelegramSyncStations();
+}
+async function vvTelegramRevoke(id){
+ if(!id)return;
+ if(!confirm('Деактивувати посилання цієї станції? Нові користувачі не зможуть підписатися, а поточні підписники цієї станції будуть відключені.'))return;
+ try{
+  await vvTelegramRequest('revoke-link',{id});
+  vvToast('Посилання деактивовано');
+  await vvTelegramLoad();
+ }catch(e){vvToast('Не вдалося деактивувати посилання: '+(e.message||e));}
 }
 async function vvTelegramCopy(value){try{await navigator.clipboard.writeText(value);vvToast('Посилання скопійовано');}catch{vvToast('Не вдалося скопіювати посилання');}}
 async function vvTelegramRevoke(id){
