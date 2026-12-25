@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "65643081145",
+    "project_id": "vv-electric",
+    "storage_bucket": "vv-electric.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:65643081145:android:38d936d62cdf1a9cc71a68",
+        "android_client_info": {
+          "package_name": "com.vvelectric.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCen2x-Mtm_wnwwil2zS2hmrh9Pr26vb28"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
