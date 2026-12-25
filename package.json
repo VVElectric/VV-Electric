@@ -1,20 +1,56 @@
 {
-  "name": "vv-electric-native",
-  "version": "1.0.3",
+  "name": "vv-electric-desktop",
+  "version": "1.0.4",
   "private": true,
-  "description": "VV Electric Android shell for the online VV Electric application",
+  "description": "VV Electric Windows desktop application",
+  "main": "desktop/main.cjs",
   "scripts": {
-    "android:add": "cap add android",
-    "android:sync": "cap sync android",
-    "android:build": "cap sync android && cd android && ./gradlew --no-daemon assembleDebug"
-  },
-  "dependencies": {
-    "@capacitor/android": "9.2.1",
-    "@capacitor/core": "9.2.1",
-    "@capacitor/push-notifications": "9.0.2"
+    "desktop:build": "electron-builder --win nsis",
+    "desktop:publish": "electron-builder --win nsis --publish always"
   },
   "devDependencies": {
-    "@capacitor/cli": "9.2.1",
-    "@capacitor/assets": "^3.0.5"
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12",
+    "electron-updater": "^6.6.2"
+  },
+  "build": {
+    "appId": "com.vvelectric.desktop",
+    "productName": "VV Electric",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "desktop/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "VV-Electric-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VV Electric",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "VVElectric",
+        "repo": "VV-Electric",
+        "releaseType": "release"
+      }
+    ]
   }
 }
