@@ -1,0 +1,146 @@
+name: Build VV Electric Android Release APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Check signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Install Capacitor
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Sync Android project
+        run: npx cap sync android
+
+      - name: Add Firebase Android configuration
+        run: |
+          if [ ! -f firebase/google-services.json ]; then
+            echo "Firebase configuration is missing."
+            exit 1
+          fi
+          cp firebase/google-services.json android/app/google-services.json
+          if [ -f android/build.gradle ]; then
+            grep -q "com.google.gms:google-services" android/build.gradle || \
+              sed -i "/dependencies[[:space:]]*{/a\\        classpath 'com.google.gms:google-services:4.4.4'" android/build.gradle
+            grep -q "com.google.gms.google-services" android/app/build.gradle || \
+              printf "\\napply plugin: 'com.google.gms.google-services'\\n" >> android/app/build.gradle
+          elif [ -f android/build.gradle.kts ]; then
+            grep -q "com.google.gms.google-services" android/build.gradle.kts || \
+              sed -i '/plugins[[:space:]]*{/a\\    id("com.google.gms.google-services") version "4.4.4" apply false' android/build.gradle.kts
+            grep -q "com.google.gms.google-services" android/app/build.gradle.kts || \
+              sed -i '/plugins[[:space:]]*{/a\\    id("com.google.gms.google-services")' android/app/build.gradle.kts
+          else
+            echo "Could not locate Android Gradle build files."
+            exit 1
+          fi
+
+      - name: Generate VV Electric Android icons
+        run: |
+          mkdir -p assets
+          cp vv-electric-square-icon.svg assets/icon-only.svg
+          node -e "require('sharp')('assets/icon-only.svg').resize(1024, 1024).png().toFile('assets/icon-only.png')"
+          npx capacitor-assets generate --android
+
+      - name: Configure persistent Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vv-electric-release.jks"
+          test -s "$RUNNER_TEMP/vv-electric-release.jks"
+          cat >> android/app/build.gradle <<'EOF'
+
+          // Persistent release signing. The keystore is provided only by GitHub Actions secrets.
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          EOF
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/vv-electric-release.jks
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/vv-electric-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon clean assembleRelease
+
+      - name: Verify APK signature, alignment and package
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee android-release-verification.txt
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          sha256sum "$APK" | tee android-release-sha256.txt
+          if command -v aapt >/dev/null 2>&1; then
+            aapt dump badging "$APK" | grep -E "^(package:|application-label:)"
+          else
+            "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^(package:|application-label:)"
+          fi
+
+      - name: Upload verified release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vv-electric-android-release
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android-release-verification.txt
+            android-release-sha256.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/vv-electric-release.jks"
