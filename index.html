@@ -396,7 +396,7 @@ function vvPrompt(message,initial=''){return vvDialog(message,'prompt',initial);
    document.getElementById('vv-recovery-reload').onclick=function(){location.reload()};
  }
  window.addEventListener('error',function(e){var detail=(e.message||'JavaScript error')+'\nФайл: '+(e.filename||'невідомо')+'\nРядок: '+(e.lineno||0)+', стовпець: '+(e.colno||0);if(e.error&&e.error.stack)detail+='\n'+e.error.stack;showFailure(detail)});
- window.addEventListener('unhandledrejection',function(e){var reason=e.reason;showFailure((reason&&reason.message)||reason||'Promise rejection')+(reason&&reason.stack?'\n'+reason.stack:''))});
+ window.addEventListener('unhandledrejection',function(e){var reason=e.reason;var detail=(reason&&reason.message)||String(reason||'Promise rejection');if(reason&&reason.stack)detail+='\n'+reason.stack;showFailure(detail)});
  window.addEventListener('load',function(){setTimeout(function(){if(!window.supabase){showFailure('Не завантажилася бібліотека Supabase (обидва CDN недоступні).');return;}if(!window.vvMainBootStarted){showFailure('Бібліотека Supabase завантажилася, але основний код VV Electric не запустився.');return;}if(!window.vvCloudBootStarted){showFailure('Основний код запустився, але не стартувала перевірка сесії.');return;}},7000)});
 })();
 </script><script>
