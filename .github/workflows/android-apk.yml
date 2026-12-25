@@ -76,6 +76,30 @@ jobs:
           node -e "require('sharp')('assets/icon-only.svg').resize(1024, 1024).png().toFile('assets/icon-only.png')"
           npx capacitor-assets generate --android
 
+      - name: Explicitly connect Android launcher icons
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          match = re.search(r"<application\\b[^>]*>", content, re.S)
+          if not match:
+              raise SystemExit("AndroidManifest.xml has no application element")
+          tag = match.group(0)
+          tag = re.sub(r'\\s+android:icon="[^"]*"', '', tag)
+          tag = re.sub(r'\\s+android:roundIcon="[^"]*"', '', tag)
+          tag = tag[:-1] + ' android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">'
+          content = content[:match.start()] + tag + content[match.end():]
+          manifest.write_text(content)
+          for density in ("ldpi", "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+              for suffix in ("", "_round"):
+                  icon = Path(f"android/app/src/main/res/mipmap-{density}/ic_launcher{suffix}.png")
+                  if not icon.is_file() or icon.stat().st_size == 0:
+                      raise SystemExit(f"Missing generated launcher icon: {icon}")
+          print("Launcher icon and roundIcon are explicitly configured and all density files exist.")
+          PY
+
       - name: Configure persistent Android release signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -124,10 +148,14 @@ jobs:
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
           sha256sum "$APK" | tee android-release-sha256.txt
           if command -v aapt >/dev/null 2>&1; then
-            aapt dump badging "$APK" | grep -E "^(package:|application-label:)"
+            AAPT=aapt
           else
-            "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^(package:|application-label:)"
+            AAPT="$BUILD_TOOLS/aapt"
           fi
+          "$AAPT" dump badging "$APK" | tee android-release-badging.txt
+          grep -q 'application-icon-' android-release-badging.txt
+          unzip -l "$APK" | grep -E 'res/mipmap-(ldpi|mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)/ic_launcher(_round)?\\.png' | tee android-release-icons.txt
+          test "$(wc -l < android-release-icons.txt)" -ge 12
 
       - name: Upload verified release APK
         uses: actions/upload-artifact@v4
@@ -137,6 +165,8 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk
             android-release-verification.txt
             android-release-sha256.txt
+            android-release-badging.txt
+            android-release-icons.txt
           if-no-files-found: error
           retention-days: 30
 
