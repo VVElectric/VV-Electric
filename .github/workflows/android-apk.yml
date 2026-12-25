@@ -65,6 +65,11 @@ jobs:
           fi
           echo "Firebase Android configuration and Google Services plugin added."
 
+      - name: Generate VV Electric Android icons
+        run: |
+          mkdir -p assets
+          curl -fsSL https://raw.githubusercontent.com/VVElectric/VV-Electric/main/vv-electric-icon-512.png -o assets/icon-only.png
+          npx capacitor-assets generate --android
       - name: Build debug APK
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
