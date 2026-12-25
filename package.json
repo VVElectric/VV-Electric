@@ -27,7 +27,8 @@
     "files": [
       "desktop/**/*",
       "node_modules/**/*",
-      "package.json"
+      "package.json",
+      "assets/icon.ico"
     ],
     "win": {
       "target": [
