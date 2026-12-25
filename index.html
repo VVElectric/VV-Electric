@@ -334,19 +334,19 @@ body>header>.vv-header-actions>#vv-roster-button{position:relative!important;top
 </style>
 
 <style id="vv-main-screen-navigation-v1">
-/* Main-screen navigation: full-width rectangular tabs, no hamburger/drawer. */
-.brand{cursor:pointer;user-select:none}
-.brand:focus-visible{outline:2px solid #ffbc22;outline-offset:4px;border-radius:10px}
-.vv-menu-toggle,.vv-menu-shade{display:none!important}
-.shell{display:flex!important;flex-direction:column!important;gap:14px!important;width:100%!important;max-width:none!important;padding:18px 22px 30px!important}
-.shell nav#nav{order:0!important;position:static!important;inset:auto!important;transform:none!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:stretch!important;gap:8px!important;width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important;padding:0 0 14px!important;margin:0!important;border:0!important;border-bottom:1px solid #353535!important;background:transparent!important;box-shadow:none!important}
-.shell nav#nav button{flex:0 1 auto!important;width:auto!important;min-width:112px;min-height:40px!important;padding:9px 13px!important;text-align:center!important;white-space:normal!important;background:#19191b!important;border:1px solid #48484b!important;border-radius:7px!important;color:#e5e5e5!important;font-size:13px!important}
-.shell nav#nav button:hover{background:#29292b!important;border-color:#777!important}
-.shell nav#nav button.active{background:#28231a!important;border:1px solid #dba726!important;color:#ffca42!important;box-shadow:inset 0 0 0 1px #dba726!important}
-.shell main#app{order:1!important;width:100%!important;min-width:0!important}
-@media(max-width:850px){.shell{display:flex!important;padding:12px!important;gap:12px!important}.shell nav#nav{position:static!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;overflow:visible!important;min-height:0!important;margin:0!important;padding:0 0 12px!important}.shell nav#nav button{width:auto!important;min-width:0!important;flex:1 1 130px!important;white-space:normal!important}.brand h1{font-size:clamp(18px,4vw,23px)!important}}
-@media(max-width:520px){.shell nav#nav{gap:6px!important}.shell nav#nav button{flex:1 1 calc(50% - 6px)!important;min-height:39px!important;padding:8px 9px!important;font-size:12px!important}.shell{padding:9px!important}}
-@media print{.shell{display:block!important;padding:0!important}.shell nav#nav{display:none!important}}
+/* Windows .exe only: keep the rectangular main-screen navigation isolated from Android and web. */
+body.vv-desktop .brand{cursor:pointer;user-select:none}
+body.vv-desktop .brand:focus-visible{outline:2px solid #ffbc22;outline-offset:4px;border-radius:10px}
+body.vv-desktop .vv-menu-toggle,body.vv-desktop .vv-menu-shade{display:none!important}
+body.vv-desktop .shell{display:flex!important;flex-direction:column!important;gap:14px!important;width:100%!important;max-width:none!important;padding:18px 22px 30px!important}
+body.vv-desktop .shell nav#nav{order:0!important;position:static!important;inset:auto!important;transform:none!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:stretch!important;gap:8px!important;width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important;padding:0 0 14px!important;margin:0!important;border:0!important;border-bottom:1px solid #353535!important;background:transparent!important;box-shadow:none!important}
+body.vv-desktop .shell nav#nav button{flex:0 1 auto!important;width:auto!important;min-width:112px;min-height:40px!important;padding:9px 13px!important;text-align:center!important;white-space:normal!important;background:#19191b!important;border:1px solid #48484b!important;border-radius:7px!important;color:#e5e5e5!important;font-size:13px!important}
+body.vv-desktop .shell nav#nav button:hover{background:#29292b!important;border-color:#777!important}
+body.vv-desktop .shell nav#nav button.active{background:#28231a!important;border:1px solid #dba726!important;color:#ffca42!important;box-shadow:inset 0 0 0 1px #dba726!important}
+body.vv-desktop .shell main#app{order:1!important;width:100%!important;min-width:0!important}
+@media(max-width:850px){body.vv-desktop .shell{display:flex!important;padding:12px!important;gap:12px!important}body.vv-desktop .shell nav#nav{position:static!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;overflow:visible!important;min-height:0!important;margin:0!important;padding:0 0 12px!important}body.vv-desktop .shell nav#nav button{width:auto!important;min-width:0!important;flex:1 1 130px!important;white-space:normal!important}body.vv-desktop .brand h1{font-size:clamp(18px,4vw,23px)!important}}
+@media(max-width:520px){body.vv-desktop .shell nav#nav{gap:6px!important}body.vv-desktop .shell nav#nav button{flex:1 1 calc(50% - 6px)!important;min-height:39px!important;padding:8px 9px!important;font-size:12px!important}body.vv-desktop .shell{padding:9px!important}}
+@media print{body.vv-desktop .shell{display:block!important;padding:0!important}body.vv-desktop .shell nav#nav{display:none!important}}
 </style>
 </head><body class="vv-locked"><div id="vv-auth" style="display:flex"><div class="vv-login"><h1>⚡ VV <span style="color:#ffbc22">Electric</span></h1><p class="note">Онлайн-кабінет · вхід за іменем користувача</p><form id="vv-auth-form"><label>Ім’я користувача</label><input id="vv-email" type="text" required autocomplete="username" placeholder="Логін"><label>Пароль</label><input id="vv-password" type="password" required autocomplete="current-password" placeholder="Пароль"><button class="primary" type="submit" style="width:100%">Увійти</button></form><p class="hint" id="vv-auth-msg"></p><p class="hint">Менеджерів створює адміністратор у налаштуваннях.</p></div></div>
 <div id="vv-cloud-tools" aria-live="polite"><span id="vv-cloud-status">Запуск VV Electric…</span></div>
