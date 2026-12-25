@@ -6,12 +6,14 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "desktop:build": "electron-builder --win nsis",
-    "desktop:publish": "electron-builder --win nsis --publish always"
+    "desktop:publish": "electron-builder --win nsis --publish always",
+    "desktop:prepare-icon": "node -e \"require('png-to-ico')('assets/icon.png').then(b=>require('fs').writeFileSync('assets/icon.ico',b))\""
   },
   "devDependencies": {
     "electron": "^39.0.0",
     "electron-builder": "^26.0.12",
-    "electron-updater": "^6.6.2"
+    "electron-updater": "^6.6.2",
+    "png-to-ico": "^2.1.0"
   },
   "build": {
     "appId": "com.vvelectric.desktop",
@@ -29,7 +31,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "assets/icon.ico",
