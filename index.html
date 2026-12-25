@@ -1526,6 +1526,7 @@ async function vvAndroidPushInit(requestPermission=false){
 }
 async function vvDeyeEnableNotifications(){
  try{
+  if(window.vvDesktop?.isDesktop){const result=await window.vvDesktop.notify({title:'VV Electric',body:'Системні сповіщення Windows увімкнені.'});if(!result?.supported)throw Error('Системні сповіщення Windows недоступні');vvToast('Системні сповіщення Windows працюють');return;}
   if(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()){
    await vvAndroidPushInit(true);vvToast('Реєструємо Android-пристрій для push-сповіщень…');return;
   }
