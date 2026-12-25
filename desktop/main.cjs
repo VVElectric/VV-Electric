@@ -1,0 +1,92 @@
+const { app, BrowserWindow, shell, Menu, dialog } = require("electron");
+const { autoUpdater } = require("electron-updater");
+const path = require("node:path");
+
+const APP_URL = "https://vvelectric.github.io/VV-Electric/";
+let mainWindow = null;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 960,
+    minHeight: 640,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: "#151515",
+    icon: path.join(__dirname, "..", "assets", "icon.ico"),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  mainWindow.once("ready-to-show", () => mainWindow.show());
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https://") && !url.startsWith("https://vvelectric.github.io/VV-Electric/")) {
+      shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
+
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith(APP_URL) && !url.startsWith("https://")) {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.loadURL(APP_URL);
+  mainWindow.on("closed", () => { mainWindow = null; });
+}
+
+function setupUpdates() {
+  if (!app.isPackaged) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("update-available", () => {
+    if (mainWindow) {
+      dialog.showMessageBox(mainWindow, {
+        type: "info",
+        title: "VV Electric",
+        message: "Доступне оновлення",
+        detail: "Оновлення завантажується у фоновому режимі. Воно встановиться після закриття програми."
+      });
+    }
+  });
+  autoUpdater.on("update-downloaded", () => {
+    if (mainWindow) {
+      dialog.showMessageBox(mainWindow, {
+        type: "info",
+        title: "VV Electric",
+        message: "Оновлення готове",
+        detail: "Перезапустити програму зараз, щоб встановити оновлення?",
+        buttons: ["Перезапустити", "Пізніше"],
+        defaultId: 0,
+        cancelId: 1
+      }).then(({ response }) => {
+        if (response === 0) autoUpdater.quitAndInstall();
+      });
+    } else {
+      autoUpdater.quitAndInstall();
+    }
+  });
+  autoUpdater.on("error", (error) => {
+    console.error("VV Electric updater:", error);
+  });
+  setTimeout(() => autoUpdater.checkForUpdatesAndNotify().catch(console.error), 5000);
+  setInterval(() => autoUpdater.checkForUpdates().catch(console.error), 6 * 60 * 60 * 1000);
+}
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+  createWindow();
+  setupUpdates();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
