@@ -1470,6 +1470,7 @@ async function vvDeyeTestPush(){
  const el=document.getElementById('vv-push-test-status');
  if(el)el.textContent='Надсилаємо тест...';
  try{
+  if(window.vvDesktop?.isDesktop){const result=await window.vvDesktop.notify({title:'VV Electric · Тест',body:'Системні сповіщення працюють у Windows.'});if(!result?.supported)throw Error('Системні сповіщення Windows недоступні');if(el)el.textContent='Тестове системне сповіщення надіслано.';vvToast('Тестове сповіщення надіслано');return;}
   if(!('serviceWorker' in navigator)||!('PushManager' in window))throw Error('Push не підтримується на цьому пристрої');
   const reg=await navigator.serviceWorker.ready;
   const sub=await reg.pushManager.getSubscription();
@@ -1684,7 +1685,7 @@ async function vvDeyeLoad(force=false){if(Date.now()<vvDeyeRetryAfter||Date.now(
 setInterval(()=>{if(!['deye','voltageJournal','telegram'].includes(tab)||vvRole!=='admin'||document.hidden||!navigator.onLine||vvDeyeBusy)return;const intervals=vvDeyeData.map(x=>Number(x.telemetryIntervalSeconds)).filter(n=>Number.isFinite(n)&&n>0);const delay=vvDeyeData.length&&intervals.length===vvDeyeData.length?Math.max(60000,Math.min(300000,Math.min(...intervals)*1000)):60000;const last=vvDeyeLastAttempt;if(!Number.isFinite(last)||Date.now()-last>=delay)vvDeyeLoad(true)},15000);
 const VV_URL='https://jxxraonjicodzdszynqv.supabase.co';
 const VV_KEY='sb_publishable_pPHFQkfIhKHIvEQzra0ABg_pfNR1yah';
-const vvClient=window.supabase.createClient(VV_URL,VV_KEY,{auth:{persistSession:true,autoRefreshToken:true,lock:async(_name,_timeout,fn)=>await fn()}});window.vvMainBootStarted=true;
+const vvClient=window.supabase.createClient(VV_URL,VV_KEY,{auth:{persistSession:true,autoRefreshToken:true,lock:async(_name,_timeout,fn)=>await fn()}});window.vvClient=vvClient;window.vvMainBootStarted=true;
 let vvRole=null,vvUser=null,vvAccountUsername='',vvRevision=0,vvSaving=false,vvDirty=false,vvBlocked=false,vvReady=false,vvLastSerialized='',vvPollBusy=false;
 const vvEl=id=>document.getElementById(id);
 function vvToast(msg,bad=false){
