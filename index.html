@@ -289,16 +289,27 @@ img,video,canvas,svg{max-width:100%}
 @media print{.vv-menu-toggle,.vv-menu-shade{display:none!important}.shell{display:block!important}}
 </style>
 <style id="vv-mobile-header-actions-fix">
-/* Keep online-members, notifications and account controls on a dedicated row on phones. */
+/* Keep the three header groups aligned in one compact row on phones. */
 @media(max-width:600px){
- body>header{display:flex!important;flex-wrap:wrap!important;align-items:center!important;column-gap:8px!important;row-gap:7px!important}
- body>header>.vv-menu-toggle{flex:0 0 44px!important}
- body>header>.brand{flex:1 1 calc(100% - 60px)!important;min-width:0!important}
- body>header>.vv-header-actions{flex:1 0 100%!important;width:100%!important;max-width:100%!important;margin:0!important;padding:2px 2px 0!important;display:flex!important;justify-content:flex-end!important;align-items:center!important;gap:12px!important;box-sizing:border-box!important}
+ body>header{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:5px!important;padding-left:max(8px,env(safe-area-inset-left))!important;padding-right:max(8px,env(safe-area-inset-right))!important;padding-top:max(8px,env(safe-area-inset-top))!important;padding-bottom:8px!important;min-width:0!important}
+ body>header>.vv-menu-toggle{flex:0 0 38px!important;width:38px!important;min-width:38px!important;height:40px!important;padding:4px!important}
+ body>header>.brand{flex:1 1 auto!important;min-width:0!important;width:auto!important;gap:5px!important;overflow:hidden!important}
+ body>header>.brand .brand-logo{width:30px!important;height:30px!important;flex:0 0 30px!important}
+ body>header>.brand h1{font-size:clamp(14px,4vw,18px)!important;white-space:nowrap!important;letter-spacing:-.5px!important}
+ body>header>.vv-header-actions{flex:0 0 auto!important;width:auto!important;max-width:none!important;min-width:0!important;margin-left:auto!important;padding:0!important;display:flex!important;justify-content:flex-end!important;align-items:center!important;gap:2px!important;flex-wrap:nowrap!important}
  body>header>.vv-header-actions>#vv-roster-button,
  body>header>.vv-header-actions>.vv-bell,
- body>header>.vv-header-actions>.vv-profile-icon{position:relative!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:42px!important;margin:0!important}
+ body>header>.vv-header-actions>.vv-profile-icon{position:relative!important;flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:38px!important;margin:0!important;padding:3px!important}
+ body>header>.vv-header-actions>#vv-roster-button svg,
+ body>header>.vv-header-actions>.vv-profile-icon svg{width:22px!important;height:22px!important}
  body>header>.vv-header-actions>#vv-account-popover{right:0!important;top:calc(100% + 6px)!important}
+}
+@media(max-width:360px){
+ body>header>.brand .brand-logo{display:none!important}
+ body>header>.brand h1{font-size:14px!important}
+ body>header>.vv-header-actions>#vv-roster-button,
+ body>header>.vv-header-actions>.vv-bell,
+ body>header>.vv-header-actions>.vv-profile-icon{flex-basis:33px!important;width:33px!important;min-width:33px!important}
 }
 </style></head><body class="vv-locked"><div id="vv-auth" style="display:flex"><div class="vv-login"><h1>⚡ VV <span style="color:#ffbc22">Electric</span></h1><p class="note">Онлайн-кабінет · вхід за іменем користувача</p><form id="vv-auth-form"><label>Ім’я користувача</label><input id="vv-email" type="text" required autocomplete="username" placeholder="Логін"><label>Пароль</label><input id="vv-password" type="password" required autocomplete="current-password" placeholder="Пароль"><button class="primary" type="submit" style="width:100%">Увійти</button></form><p class="hint" id="vv-auth-msg"></p><p class="hint">Менеджерів створює адміністратор у налаштуваннях.</p></div></div>
 <div id="vv-cloud-tools" aria-live="polite"><span id="vv-cloud-status">Запуск VV Electric…</span></div>
