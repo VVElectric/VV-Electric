@@ -1457,6 +1457,7 @@ async function vvPushRequest(action,data){
  const x=await r.json();if(!r.ok||!x.ok)throw Error(x.error||'Помилка push');return x;
 }
 async function vvPushSync(){
+ if(window.vvDesktop?.isDesktop)return;
  try{
   if(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()){
    if(vvRole==='admin')await vvAndroidPushCall('android-preferences',{preferences:vvDeyeWatches()});
@@ -1503,6 +1504,7 @@ async function vvInboxStoreNativeNotification(notification){
  });
 }
 async function vvAndroidPushInit(requestPermission=false){
+ if(window.vvDesktop?.isDesktop)return false;
  if(!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()))return false;
  if(!vvAndroidPushModule){const mod=await import('https://esm.sh/@capacitor/push-notifications@9.0.2?bundle');vvAndroidPushModule=mod.PushNotifications;}
  const push=vvAndroidPushModule;
@@ -2085,7 +2087,7 @@ async function vvLoad(){
   vvRevision=Number(data.revision);db=data.payload;
   db.products ||= [];db.quotes ||= [];db.moves ||= [];db.batches ||= [];db.rate ||=45.5;db.nextQuote ||=1;db.nextBatch ||=1;
   vvLastSerialized=JSON.stringify(db);vvDirty=false;vvBlocked=false;vvReady=true;vvOffline=false;vvOfflinePending=false;
-  ensureBatches();render();vvLock(false);vvStatus('');vvRenderPresenceRoster();vvRefreshRoster();vvStartMemberRefresh();vvOfflineUI();if(vvRole==='admin'&&window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform())vvAndroidPushInit(false).catch(e=>console.warn('Android push init:',e));
+  ensureBatches();render();vvLock(false);vvStatus('');vvRenderPresenceRoster();vvRefreshRoster();vvStartMemberRefresh();vvOfflineUI();if(!window.vvDesktop?.isDesktop&&vvRole==='admin'&&window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform())vvAndroidPushInit(false).catch(e=>console.warn('Android push init:',e));
   await vvQueueLocalSave(false);
  }catch(error){
   const entry=await vvLocalRead(vvUser.id).catch(()=>null);
