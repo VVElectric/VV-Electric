@@ -1473,23 +1473,30 @@ async function vvInboxStoreNativeNotification(notification){
   };
  });
 }
+async function vvAndroidPushInit(requestPermission=false){
+ if(!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()))return false;
+ if(!vvAndroidPushModule){const mod=await import('https://esm.sh/@capacitor/push-notifications@9.0.2?bundle');vvAndroidPushModule=mod.PushNotifications;}
+ const push=vvAndroidPushModule;
+ if(!vvAndroidPushListenersReady){
+  await push.addListener('registration',event=>vvAndroidPushSaveToken(event?.value));
+  await push.addListener('registrationError',event=>vvToast('Помилка реєстрації Android push: '+(event?.error||'невідома помилка'),true));
+  await push.addListener('pushNotificationReceived',async notification=>{try{await vvInboxStoreNativeNotification(notification);await vvInboxRefresh()}catch(e){console.warn('Android inbox receive',e)}});
+  await push.addListener('pushNotificationActionPerformed',async action=>{try{await vvInboxStoreNativeNotification(action?.notification);await vvInboxOpen()}catch(e){console.warn('Android inbox open',e)}});
+  vvAndroidPushListenersReady=true;
+ }
+ let permission=await push.checkPermissions();
+ if(permission.receive==='prompt'&&requestPermission)permission=await push.requestPermissions();
+ if(permission.receive!=='granted'){
+  if(requestPermission)throw Error('Дозволь сповіщення для VV Electric у налаштуваннях Android.');
+  return false;
+ }
+ if(typeof push.createChannel==='function')await push.createChannel({id:'vv_deye',name:'VV Electric',description:'Сповіщення VV Electric',importance:5});
+ await push.register();return true;
+}
 async function vvDeyeEnableNotifications(){
  try{
   if(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()){
-   if(!vvAndroidPushModule){const mod=await import('https://esm.sh/@capacitor/push-notifications@9.0.2?bundle');vvAndroidPushModule=mod.PushNotifications;}
-   const push=vvAndroidPushModule;
-   if(!vvAndroidPushListenersReady){
-    await push.addListener('registration',event=>vvAndroidPushSaveToken(event?.value));
-    await push.addListener('registrationError',event=>vvToast('Помилка реєстрації Android push: '+(event?.error||'невідома помилка'),true));
-    await push.addListener('pushNotificationReceived',async notification=>{try{await vvInboxStoreNativeNotification(notification);await vvInboxRefresh()}catch(e){console.warn('Android inbox receive',e)}});
-    await push.addListener('pushNotificationActionPerformed',async action=>{try{await vvInboxStoreNativeNotification(action?.notification);await vvInboxOpen()}catch(e){console.warn('Android inbox open',e)}});
-    vvAndroidPushListenersReady=true;
-   }
-   let permission=await push.checkPermissions();
-   if(permission.receive==='prompt')permission=await push.requestPermissions();
-   if(permission.receive!=='granted')throw Error('Дозволь сповіщення для VV Electric у налаштуваннях Android.');
-   if(typeof push.createChannel==='function')await push.createChannel({id:'vv_deye',name:'VV Electric',description:'Сповіщення VV Electric',importance:5});
-   await push.register();vvToast('Реєструємо Android-пристрій для push-сповіщень…');return;
+   await vvAndroidPushInit(true);vvToast('Реєструємо Android-пристрій для push-сповіщень…');return;
   }
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){vvToast('Push не підтримуються на цьому пристрої. На iPhone відкрийте VV Electric з іконки на головному екрані.');return}
   const permission=await Notification.requestPermission();
@@ -2049,7 +2056,7 @@ async function vvLoad(){
   vvRevision=Number(data.revision);db=data.payload;
   db.products ||= [];db.quotes ||= [];db.moves ||= [];db.batches ||= [];db.rate ||=45.5;db.nextQuote ||=1;db.nextBatch ||=1;
   vvLastSerialized=JSON.stringify(db);vvDirty=false;vvBlocked=false;vvReady=true;vvOffline=false;vvOfflinePending=false;
-  ensureBatches();render();vvLock(false);vvStatus('');vvRenderPresenceRoster();vvRefreshRoster();vvStartMemberRefresh();vvOfflineUI();
+  ensureBatches();render();vvLock(false);vvStatus('');vvRenderPresenceRoster();vvRefreshRoster();vvStartMemberRefresh();vvOfflineUI();if(vvRole==='admin'&&window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform())vvAndroidPushInit(false).catch(e=>console.warn('Android push init:',e));
   await vvQueueLocalSave(false);
  }catch(error){
   const entry=await vvLocalRead(vvUser.id).catch(()=>null);
@@ -2335,8 +2342,8 @@ function vvInvoiceApply(){let chosen=vvInvoiceRows.filter(r=>r.include);if(!chos
 }
 
 // VV Electric build fingerprint; generated from published HTML during release.
-const VV_BUILD='VVHASH_f864cd2f';
-const VV_VERSION='v0.3.73';
+const VV_BUILD='VVHASH_1a4bf27c';
+const VV_VERSION='v0.3.74';
 const vvStartupStatus=document.getElementById('vv-cloud-status');if(vvStartupStatus)vvStartupStatus.textContent='Запуск VV Electric '+VV_VERSION+'…';
 let vvUpdateChecking=false, vvUpdateDismissed='';
 function vvHashHTML(html){
