@@ -1489,7 +1489,7 @@ async function vvPushRequest(action,data){
  const x=await r.json();if(!r.ok||!x.ok)throw Error(x.error||'Помилка push');return x;
 }
 function vvIsDesktopApp(){return !!(window.vvDesktop&&window.vvDesktop.isDesktop||new URLSearchParams(window.location.search).get('vvDesktop')==='1');}
-function vvIsAndroidApp(){return !!(vvIsAndroidApp())||(/Android/i.test(navigator.userAgent)&&/\bwv\b/i.test(navigator.userAgent));}
+function vvIsAndroidApp(){try{return !!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()&&(!window.Capacitor.getPlatform||window.Capacitor.getPlatform()==='android'));}catch(e){return false;}}
 async function vvDesktopNotify(payload={}){
  if(window.vvDesktop?.notify){const result=await window.vvDesktop.notify(payload);if(!result?.supported)throw Error('Системні сповіщення Windows недоступні');return result;}
  if(!('Notification' in window))throw Error('Системні сповіщення недоступні');
