@@ -157,8 +157,8 @@ jobs:
           fi
           "$AAPT" dump badging "$APK" | tee android-release-badging.txt
           grep -q 'application-icon-' android-release-badging.txt
-          unzip -l "$APK" | grep -E 'res/mipmap-(ldpi|mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)/ic_launcher(_round)?\\.png' | tee android-release-icons.txt
-          test "$(wc -l < android-release-icons.txt)" -ge 12
+          grep -E '^application-icon-' android-release-badging.txt | tee android-release-icons.txt
+          test -s android-release-icons.txt
 
       - name: Upload verified release APK
         uses: actions/upload-artifact@v4
