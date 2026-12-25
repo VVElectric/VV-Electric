@@ -21,14 +21,17 @@ jobs:
         with:
           node-version: 22
 
-      - name: Prepare application icon
+      - name: Prepare application icon source
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path assets | Out-Null
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/VVElectric/VV-Electric/main/vv-electric-favicon.ico" -OutFile "assets/icon.ico"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/VVElectric/VV-Electric/main/vv-electric-icon-512.png" -OutFile "assets/icon.png"
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Generate Windows icon (256px+)
+        run: npm run desktop:prepare-icon
 
       - name: Build Windows installer
         if: "!startsWith(github.ref, 'refs/tags/desktop-v')"
