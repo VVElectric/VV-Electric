@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, Menu, dialog, ipcMain, Notification } = require("electron");
+const { app, BrowserWindow, shell, Menu, Tray, dialog, ipcMain, Notification } = require("electron");
 let autoUpdater = null;
 try {
   ({ autoUpdater } = require("electron-updater"));
@@ -7,8 +7,30 @@ try {
 }
 const path = require("node:path");
 
-const APP_URL = "https://vvelectric.github.io/VV-Electric/?vvDesktop=1&desktopVersion=1.0.8";
+const APP_URL = "https://vvelectric.github.io/VV-Electric/?vvDesktop=1&desktopVersion=1.0.9";
 let mainWindow = null;
+let tray = null;
+let isQuitting = false;
+
+function showMainWindow() {
+  if (!mainWindow) createWindow();
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function createTray() {
+  if (tray || process.platform !== "win32") return;
+  tray = new Tray(path.join(__dirname, "..", "assets", "icon.ico"));
+  tray.setToolTip("VV Electric");
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "Відкрити VV Electric", click: showMainWindow },
+    { type: "separator" },
+    { label: "Повністю вийти", click: () => { isQuitting = true; app.quit(); } }
+  ]));
+  tray.on("click", showMainWindow);
+  tray.on("double-click", showMainWindow);
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -29,6 +51,12 @@ function createWindow() {
   });
 
   mainWindow.once("ready-to-show", () => mainWindow.show());
+  mainWindow.on("close", (event) => {
+    if (process.platform === "win32" && !isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://") && !url.startsWith("https://vvelectric.github.io/VV-Electric/")) {
       shell.openExternal(url);
@@ -94,6 +122,7 @@ ipcMain.handle("vv-desktop:notify", async (_event, payload = {}) => {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  createTray();
   createWindow();
   setupUpdates();
   app.on("activate", () => {
@@ -101,6 +130,8 @@ app.whenReady().then(() => {
   });
 });
 
+app.on("before-quit", () => { isQuitting = true; });
+
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  if (process.platform !== "darwin" && process.platform !== "win32") app.quit();
 });
