@@ -1,6 +1,6 @@
 {
   "name": "vv-electric-native",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "VV Electric Android shell for the online VV Electric application",
   "scripts": {
