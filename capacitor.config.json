@@ -1,0 +1,9 @@
+{
+  "appId": "com.vvelectric.app",
+  "appName": "VV Electric",
+  "webDir": "www",
+  "server": {
+    "url": "https://vvelectric.github.io/VV-Electric/",
+    "cleartext": false
+  }
+}
