@@ -3,6 +3,8 @@ name: Build VV Electric Windows installer
 on:
   workflow_dispatch:
   push:
+    branches:
+      - "native-app-packaging"
     tags:
       - "desktop-v*"
 
