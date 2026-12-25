@@ -1839,6 +1839,22 @@ async function vvAndroidPushSaveToken(token){
   vvToast(status.configured?'Android push підключено. Firebase авторизація перевірена.':'Не вдалося перевірити Firebase.',!status.configured);
  }catch(e){vvToast('Токен отримано, але налаштування FCM: '+(e.message||e),true)}
 }
+async function vvAndroidTestPush(){
+ const el=document.getElementById('vv-android-push-test-status');
+ if(el)el.textContent='Надсилаємо тестове FCM-сповіщення…';
+ try{
+  if(!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()))throw Error('Тест доступний лише в Android-застосунку.');
+  const result=await vvAndroidPushCall('android-test');
+  if(Number(result.sent)<1)throw Error('Сервер не підтвердив відправку на Android-пристрій.');
+  const message='FCM прийняв тестове повідомлення. Перевір сповіщення на телефоні.';
+  if(el)el.textContent=message;
+  vvToast(message);
+ }catch(e){
+  const message='Тест не пройшов: '+(e.message||e);
+  if(el)el.textContent=message;
+  vvToast(message,true);
+ }
+}
 let vvManagerStationData=[],vvManagerPinnedIds=[],vvManagerStationPrefs={};
 async function vvManagerLoadStations(){const root=document.getElementById('vv-manager-stations');if(!root)return;root.textContent='Завантаження станцій…';try{const d=await vvTeam('my-stations');vvManagerStationData=d.stations||[];vvManagerPinnedIds=d.pinned_station_ids||[];vvManagerStationPrefs=d.notification_preferences||{};vvManagerRenderStations()}catch(e){root.textContent='Не вдалося завантажити станції: '+e.message}}
 function vvManagerRenderStations(){const root=document.getElementById('vv-manager-stations');if(!root)return;if(!vvManagerStationData.length){root.innerHTML='<p class="note">Список станцій поки порожній. Адміністратор має оновити дані DEYE.</p>';return}root.innerHTML=vvManagerStationData.map(s=>{const id=vvEscape(s.id),p=vvManagerStationPrefs[s.id]||{};return '<div class="panel" style="margin:10px 0"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-vv-pin="'+id+'" '+(vvManagerPinnedIds.includes(s.id)?'checked':'')+'> <strong>'+vvEscape(s.address||s.name)+'</strong></label><small class="note">ID: '+id+'</small><div class="grid" style="margin-top:8px"><label><input type="checkbox" data-vv-event="grid" data-vv-station="'+id+'" '+(p.grid?'checked':'')+'> Мережа: зникнення / відновлення</label><label><input type="checkbox" data-vv-event="link" data-vv-station="'+id+'" '+(p.link?'checked':'')+'> Зв’язок інвертора</label><label><input type="checkbox" data-vv-event="error" data-vv-station="'+id+'" '+(p.error?'checked':'')+'> Аварії інвертора</label></div></div>'}).join('')}
@@ -1899,7 +1915,7 @@ function vvManagerScreen(payload){
  vvManagerData=payload;const p=payload.products||[],q=payload.quotes||[];
  document.getElementById('nav').innerHTML=tabs.filter(([id])=>vvPermissions['tab_'+id]).sort((a,b)=>a[1].localeCompare(b[1],'uk')).map(([id,title])=>'<button class="'+(vvManagerTab===id?'active':'')+'" onclick="vvManagerGo(\''+id+'\')">'+title+'</button>').join('');
  let html='';
- if(vvManagerTab==='settings'){html='<div class="panel"><h2>Налаштування</h2><p><strong>Версія застосунку: VV Electric '+VV_VERSION+'</strong></p><p class="note">Оновлення застосунку — кнопка «Оновити» внизу екрана.</p><h3>Мої станції DEYE</h3><p class="note">Закріплення та сповіщення зберігаються окремо для цього акаунта.</p><div class="actions"><button class="primary" onclick="vvManagerEnablePush()">Увімкнути push-сповіщення</button><button onclick="vvManagerLoadStations()">Оновити список станцій</button><button onclick="vvManagerSaveStations()">Зберегти налаштування</button></div><div id="vv-manager-stations">Завантаження станцій…</div><p id="vv-manager-stations-status" class="note"></p></div>';setTimeout(vvManagerLoadStations,0);}else if(vvManagerTab==='dashboard'){
+ if(vvManagerTab==='settings'){html='<div class="panel"><h2>Налаштування</h2><p><strong>Версія застосунку: VV Electric '+VV_VERSION+'</strong></p><p class="note">Оновлення застосунку — кнопка «Оновити» внизу екрана.</p><h3>Мої станції DEYE</h3><p class="note">Закріплення та сповіщення зберігаються окремо для цього акаунта.</p><div class="actions"><button class="primary" onclick="vvManagerEnablePush()">Увімкнути push-сповіщення</button>${window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()&&vvRole==='admin'?'<button onclick="vvAndroidTestPush()">Надіслати тестове сповіщення</button>':''}<button onclick="vvManagerLoadStations()">Оновити список станцій</button><button onclick="vvManagerSaveStations()">Зберегти налаштування</button></div>${window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()&&vvRole==='admin'?'<p id="vv-android-push-test-status" class="note"></p>':''}<div id="vv-manager-stations">Завантаження станцій…</div><p id="vv-manager-stations-status" class="note"></p></div>';setTimeout(vvManagerLoadStations,0);}else if(vvManagerTab==='dashboard'){
  const goods=p.filter(x=>x.type==='Товар'),works=p.filter(x=>x.type==='Робота');
  const stockCount=goods.filter(x=>Number(x.stock||0)!==0).length;
  const conducted=q.filter(x=>x.status==='Проведено'||x.status==='Оплачено').length;
