@@ -68,7 +68,7 @@ jobs:
       - name: Generate VV Electric Android icons
         run: |
           mkdir -p assets
-          curl -fsSL https://raw.githubusercontent.com/VVElectric/VV-Electric/main/vv-electric-apple-touch-icon.png -o assets/icon-only.png
+          curl -fsSL https://raw.githubusercontent.com/VVElectric/VV-Electric/native-app-packaging/vv-electric-square-icon.svg -o assets/icon-only.svg
           npx capacitor-assets generate --android
       - name: Build debug APK
         working-directory: android
