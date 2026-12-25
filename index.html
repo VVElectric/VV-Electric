@@ -2399,6 +2399,7 @@ document.addEventListener('click',e=>{
 },false);
 function vvInboxOpen(){const account=document.getElementById('vv-account-popover');if(account)account.hidden=true;const inbox=document.getElementById('vv-inbox-overlay');inbox.style.removeProperty('display');inbox.hidden=false;vvInboxRefresh()}
 function vvInboxClose(){const detail=document.getElementById('vv-inbox-detail');if(detail)detail.remove();const inbox=document.getElementById('vv-inbox-overlay');if(inbox){inbox.hidden=true;inbox.style.display='none'}}
+function vvAccountRenderer(){return vvAccountRender();}
 function vvAccountRender(){const user=vvUser||{};const username=vvAccountUsername||user.user_metadata?.username||user.email?.split('@')[0]||'—';const values={'vv-account-username':username,'vv-account-email':user.email||'Не вказано','vv-account-role':vvRole==='admin'?'Адміністратор':vvRole==='manager'?'Менеджер':'Не визначено','vv-account-connection':navigator.onLine&&!vvOffline?'Онлайн':'Немає зв’язку'};for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=value}}
 function vvAccountToggle(e){e.stopPropagation();const p=document.getElementById('vv-account-popover');vvAccountRender();p.hidden=!p.hidden}
 document.addEventListener('click',e=>{const p=document.getElementById('vv-account-popover');if(p&&!p.hidden&&!e.target.closest('.vv-header-actions'))p.hidden=true});
