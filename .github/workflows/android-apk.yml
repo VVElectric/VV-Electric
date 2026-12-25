@@ -84,7 +84,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/vv-electric-release.jks
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vv-electric-release.jks"
+          printf '%s\n' "$ANDROID_KEYSTORE_BASE64" | sed '/-----BEGIN CERTIFICATE-----/d; /-----END CERTIFICATE-----/d' | base64 --decode > "$RUNNER_TEMP/vv-electric-release.jks"
           test -s "$RUNNER_TEMP/vv-electric-release.jks"
           cat >> android/app/build.gradle <<'EOF'
 
