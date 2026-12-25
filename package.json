@@ -1,6 +1,6 @@
 {
   "name": "vv-electric-desktop",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "private": true,
   "description": "VV Electric Windows desktop application",
   "main": "desktop/main.cjs",
