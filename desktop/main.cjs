@@ -7,7 +7,7 @@ try {
 }
 const path = require("node:path");
 
-const APP_URL = "https://vvelectric.github.io/VV-Electric/?vvDesktop=1&desktopVersion=1.0.10";
+const APP_URL = "https://vvelectric.github.io/VV-Electric/?vvDesktop=1&desktopVersion=1.0.11";
 let mainWindow = null;
 let tray = null;
 let isQuitting = false;
@@ -15,6 +15,7 @@ let isQuitting = false;
 function showMainWindow() {
   if (!mainWindow) createWindow();
   if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.setSkipTaskbar(false);
   mainWindow.show();
   mainWindow.focus();
 }
@@ -42,6 +43,7 @@ function createTray() {
   ]));
   tray.on("click", showMainWindow);
   tray.on("double-click", showMainWindow);
+  tray.on("right-click", () => tray.popUpContextMenu());
 }
 
 function createWindow() {
@@ -64,9 +66,11 @@ function createWindow() {
 
   mainWindow.once("ready-to-show", () => mainWindow.show());
   mainWindow.on("close", (event) => {
-    if (process.platform === "win32" && !isQuitting) {
+    if (!isQuitting) {
       event.preventDefault();
       mainWindow.hide();
+      mainWindow.setSkipTaskbar(true);
+      if (tray) tray.setToolTip("VV Electric — працює у фоновому режимі");
     }
   });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
