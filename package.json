@@ -1,6 +1,6 @@
 {
   "name": "vv-electric-native",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "VV Electric Android shell for the online VV Electric application",
   "scripts": {
@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",
-    "@capacitor/core": "9.2.1"
+    "@capacitor/core": "9.2.1",
+    "@capacitor/push-notifications": "9.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.1"
