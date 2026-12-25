@@ -2111,6 +2111,7 @@ async function cloudBoot(){
 
 window.addEventListener('error',e=>{const x=document.getElementById('vv-cloud-status');if(x){x.textContent='Помилка інтерфейсу: '+e.message;x.style.color='#ff9999'};console.error(e.error)});
 window.addEventListener('unhandledrejection',e=>{const x=document.getElementById('vv-cloud-status');if(x){x.textContent='Помилка: '+String(e.reason?.message||e.reason);x.style.color='#ff9999'}});
+function vvAccountRender(){const user=vvUser||{};const username=vvAccountUsername||user.user_metadata?.username||user.email?.split('@')[0]||'—';const values={'vv-account-username':username,'vv-account-email':user.email||'Не вказано','vv-account-role':vvRole==='admin'?'Адміністратор':vvRole==='manager'?'Менеджер':'Не визначено','vv-account-connection':navigator.onLine&&!vvOffline?'Онлайн':'Немає зв’язку'};for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=value}}
 cloudBoot();</script><script>
 (function(){
  const form=document.getElementById('vv-auth-form');
