@@ -1456,7 +1456,7 @@ async function vvPushRequest(action,data){
  const r=await fetch(VV_URL+'/functions/v1/vv-push',{method:'POST',headers:{'Content-Type':'application/json','apikey':VV_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...data})});
  const x=await r.json();if(!r.ok||!x.ok)throw Error(x.error||'Помилка push');return x;
 }
-function vvIsDesktopApp(){return !!(vvIsDesktopApp()||new URLSearchParams(window.location.search).get('vvDesktop')==='1');}
+function vvIsDesktopApp(){return !!(window.vvDesktop&&window.vvDesktop.isDesktop||new URLSearchParams(window.location.search).get('vvDesktop')==='1');}
 async function vvDesktopNotify(payload={}){
  if(window.vvDesktop?.notify){const result=await window.vvDesktop.notify(payload);if(!result?.supported)throw Error('Системні сповіщення Windows недоступні');return result;}
  if(!('Notification' in window))throw Error('Системні сповіщення недоступні');
