@@ -7,7 +7,7 @@ try {
 }
 const path = require("node:path");
 
-const APP_URL = "https://vvelectric.github.io/VV-Electric/";
+const APP_URL = "https://vvelectric.github.io/VV-Electric/?vvDesktop=1&desktopVersion=1.0.7";
 let mainWindow = null;
 
 function createWindow() {
