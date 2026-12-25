@@ -2,6 +2,9 @@ name: Build VV Electric Android Release APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - native-app-packaging
 
 permissions:
   contents: read
