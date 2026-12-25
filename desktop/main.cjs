@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, Menu, dialog } = require("electron");
+const { app, BrowserWindow, shell, Menu, dialog, ipcMain, Notification } = require("electron");
 let autoUpdater = null;
 try {
   ({ autoUpdater } = require("electron-updater"));
@@ -21,6 +21,7 @@ function createWindow() {
     backgroundColor: "#151515",
     icon: path.join(__dirname, "..", "assets", "icon.ico"),
     webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
@@ -82,6 +83,14 @@ function setupUpdates() {
   setTimeout(() => autoUpdater.checkForUpdatesAndNotify().catch(console.error), 5000);
   setInterval(() => autoUpdater.checkForUpdates().catch(console.error), 6 * 60 * 60 * 1000);
 }
+
+ipcMain.handle("vv-desktop:notify", async (_event, payload = {}) => {
+  if (!Notification.isSupported()) return { supported: false };
+  const notification = new Notification({ title: String(payload.title || "VV Electric").slice(0, 120), body: String(payload.body || "").slice(0, 500) });
+  notification.on("click", () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } });
+  notification.show();
+  return { supported: true };
+});
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
