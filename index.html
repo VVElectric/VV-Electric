@@ -1456,8 +1456,16 @@ async function vvPushRequest(action,data){
  const r=await fetch(VV_URL+'/functions/v1/vv-push',{method:'POST',headers:{'Content-Type':'application/json','apikey':VV_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...data})});
  const x=await r.json();if(!r.ok||!x.ok)throw Error(x.error||'Помилка push');return x;
 }
+function vvIsDesktopApp(){return !!(vvIsDesktopApp()||new URLSearchParams(window.location.search).get('vvDesktop')==='1');}
+async function vvDesktopNotify(payload={}){
+ if(window.vvDesktop?.notify){const result=await window.vvDesktop.notify(payload);if(!result?.supported)throw Error('Системні сповіщення Windows недоступні');return result;}
+ if(!('Notification' in window))throw Error('Системні сповіщення недоступні');
+ let permission=Notification.permission;if(permission==='default')permission=await Notification.requestPermission();
+ if(permission!=='granted')throw Error('Дозволь сповіщення VV Electric у налаштуваннях Windows.');
+ new Notification(String(payload.title||'VV Electric'),{body:String(payload.body||'')});return {supported:true};
+}
 async function vvPushSync(){
- if(window.vvDesktop?.isDesktop)return;
+ if(vvIsDesktopApp())return;
  try{
   if(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()){
    if(vvRole==='admin')await vvAndroidPushCall('android-preferences',{preferences:vvDeyeWatches()});
@@ -1471,7 +1479,7 @@ async function vvDeyeTestPush(){
  const el=document.getElementById('vv-push-test-status');
  if(el)el.textContent='Надсилаємо тест...';
  try{
-  if(window.vvDesktop?.isDesktop){const result=await window.vvDesktop.notify({title:'VV Electric · Тест',body:'Системні сповіщення працюють у Windows.'});if(!result?.supported)throw Error('Системні сповіщення Windows недоступні');if(el)el.textContent='Тестове системне сповіщення надіслано.';vvToast('Тестове сповіщення надіслано');return;}
+  if(vvIsDesktopApp()){await vvDesktopNotify({title:'VV Electric · Тест',body:'Системні сповіщення працюють у Windows.'});if(el)el.textContent='Тестове системне сповіщення надіслано.';vvToast('Тестове сповіщення надіслано');return;}
   if(!('serviceWorker' in navigator)||!('PushManager' in window))throw Error('Push не підтримується на цьому пристрої');
   const reg=await navigator.serviceWorker.ready;
   const sub=await reg.pushManager.getSubscription();
@@ -1504,7 +1512,7 @@ async function vvInboxStoreNativeNotification(notification){
  });
 }
 async function vvAndroidPushInit(requestPermission=false){
- if(window.vvDesktop?.isDesktop)return false;
+ if(vvIsDesktopApp())return false;
  if(!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()))return false;
  if(!vvAndroidPushModule){const mod=await import('https://esm.sh/@capacitor/push-notifications@9.0.2?bundle');vvAndroidPushModule=mod.PushNotifications;}
  const push=vvAndroidPushModule;
@@ -1526,7 +1534,7 @@ async function vvAndroidPushInit(requestPermission=false){
 }
 async function vvDeyeEnableNotifications(){
  try{
-  if(window.vvDesktop?.isDesktop){const result=await window.vvDesktop.notify({title:'VV Electric',body:'Системні сповіщення Windows увімкнені.'});if(!result?.supported)throw Error('Системні сповіщення Windows недоступні');vvToast('Системні сповіщення Windows працюють');return;}
+  if(vvIsDesktopApp()){await vvDesktopNotify({title:'VV Electric',body:'Системні сповіщення Windows увімкнені.'});vvToast('Системні сповіщення Windows працюють');return;}
   if(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()){
    await vvAndroidPushInit(true);vvToast('Реєструємо Android-пристрій для push-сповіщень…');return;
   }
@@ -1804,6 +1812,7 @@ async function vvManagerLoadStations(){const root=document.getElementById('vv-ma
 function vvManagerRenderStations(){const root=document.getElementById('vv-manager-stations');if(!root)return;if(!vvManagerStationData.length){root.innerHTML='<p class="note">Список станцій поки порожній. Адміністратор має оновити дані DEYE.</p>';return}root.innerHTML=vvManagerStationData.map(s=>{const id=vvEscape(s.id),p=vvManagerStationPrefs[s.id]||{};return '<div class="panel" style="margin:10px 0"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-vv-pin="'+id+'" '+(vvManagerPinnedIds.includes(s.id)?'checked':'')+'> <strong>'+vvEscape(s.address||s.name)+'</strong></label><small class="note">ID: '+id+'</small><div class="grid" style="margin-top:8px"><label><input type="checkbox" data-vv-event="grid" data-vv-station="'+id+'" '+(p.grid?'checked':'')+'> Мережа: зникнення / відновлення</label><label><input type="checkbox" data-vv-event="link" data-vv-station="'+id+'" '+(p.link?'checked':'')+'> Зв’язок інвертора</label><label><input type="checkbox" data-vv-event="error" data-vv-station="'+id+'" '+(p.error?'checked':'')+'> Аварії інвертора</label></div></div>'}).join('')}
 async function vvManagerSaveStations(){const status=document.getElementById('vv-manager-stations-status');try{const pinned=[...document.querySelectorAll('[data-vv-pin]:checked')].map(x=>x.dataset.vvPin),prefs={};for(const id of pinned){prefs[id]={grid:false,link:false,error:false};document.querySelectorAll('[data-vv-station="'+id+'"][data-vv-event]').forEach(x=>prefs[id][x.dataset.vvEvent]=x.checked)}await vvTeam('save-my-stations',{pinned_station_ids:pinned,notification_preferences:prefs});await vvTeam('manager-push-preferences');if(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform())await vvAndroidPushCall('android-preferences',{preferences:prefs});vvManagerPinnedIds=pinned;vvManagerStationPrefs=prefs;if(status)status.textContent='Збережено окремо для цього акаунта.';vvToast('Налаштування станцій збережено')}catch(e){if(status)status.textContent='Помилка: '+e.message;vvToast(e.message,true)}}
 async function vvManagerEnablePush(){try{
+ if(vvIsDesktopApp()){await vvDesktopNotify({title:'VV Electric',body:'Системні сповіщення Windows увімкнені.'});vvToast('Системні сповіщення Windows працюють');return;}
  if(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()){
   if(!vvAndroidPushModule){const mod=await import('https://esm.sh/@capacitor/push-notifications@9.0.2?bundle');vvAndroidPushModule=mod.PushNotifications;}
   const push=vvAndroidPushModule;
@@ -2088,7 +2097,7 @@ async function vvLoad(){
   vvRevision=Number(data.revision);db=data.payload;
   db.products ||= [];db.quotes ||= [];db.moves ||= [];db.batches ||= [];db.rate ||=45.5;db.nextQuote ||=1;db.nextBatch ||=1;
   vvLastSerialized=JSON.stringify(db);vvDirty=false;vvBlocked=false;vvReady=true;vvOffline=false;vvOfflinePending=false;
-  ensureBatches();render();vvLock(false);vvStatus('');vvRenderPresenceRoster();vvRefreshRoster();vvStartMemberRefresh();vvOfflineUI();if(!window.vvDesktop?.isDesktop&&vvRole==='admin'&&window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform())vvAndroidPushInit(false).catch(e=>console.warn('Android push init:',e));
+  ensureBatches();render();vvLock(false);vvStatus('');vvRenderPresenceRoster();vvRefreshRoster();vvStartMemberRefresh();vvOfflineUI();if(!vvIsDesktopApp()&&vvRole==='admin'&&window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform())vvAndroidPushInit(false).catch(e=>console.warn('Android push init:',e));
   await vvQueueLocalSave(false);
  }catch(error){
   const entry=await vvLocalRead(vvUser.id).catch(()=>null);
