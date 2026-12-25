@@ -1,5 +1,10 @@
 const { app, BrowserWindow, shell, Menu, dialog } = require("electron");
-const { autoUpdater } = require("electron-updater");
+let autoUpdater = null;
+try {
+  ({ autoUpdater } = require("electron-updater"));
+} catch (error) {
+  console.error("VV Electric: updater module unavailable; app will start without auto-updates.", error);
+}
 const path = require("node:path");
 
 const APP_URL = "https://vvelectric.github.io/VV-Electric/";
@@ -41,7 +46,7 @@ function createWindow() {
 }
 
 function setupUpdates() {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || !autoUpdater) return;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on("update-available", () => {
