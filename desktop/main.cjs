@@ -19,12 +19,24 @@ function showMainWindow() {
   mainWindow.focus();
 }
 
+function sendTestNotification() {
+  if (!Notification.isSupported()) {
+    dialog.showMessageBox({ type: "warning", title: "VV Electric", message: "Системні сповіщення Windows недоступні." });
+    return;
+  }
+  new Notification({
+    title: "VV Electric · Тест",
+    body: "Системні сповіщення Windows працюють."
+  }).show();
+}
+
 function createTray() {
   if (tray || process.platform !== "win32") return;
   tray = new Tray(path.join(__dirname, "..", "assets", "icon.ico"));
   tray.setToolTip("VV Electric");
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Відкрити VV Electric", click: showMainWindow },
+    { label: "Перевірити сповіщення", click: sendTestNotification },
     { type: "separator" },
     { label: "Повністю вийти", click: () => { isQuitting = true; app.quit(); } }
   ]));
