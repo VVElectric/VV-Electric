@@ -438,7 +438,8 @@ function vvTelegramRenderLinks(){
 
 function vvTelegramPage(){
  if(vvRole!=='admin')return '<div class="panel">Доступ лише адміністратору</div>';
- return '<div class="panel"><h2>✈️ Telegram-сповіщення</h2><p class="note">Посилання автоматично створюються для всіх станцій Deye. Нові станції додаються після оновлення списку. Знайди потрібну станцію за адресою та скопіюй її посилання.</p><div class="actions"><button class="primary" onclick="vvTelegramSetup()">Підключити / перевірити бота</button><button onclick="vvTelegramLoad()">Оновити список станцій</button><span id="vv-telegram-status" class="note">'+(vvTelegramUsername?'Бот: @'+esc(vvTelegramUsername):'Бот ще не підключено')+'</span></div><div class="field"><label>Пошук за адресою або назвою</label><input id="vv-telegram-search" type="search" placeholder="Введи адресу станції…" oninput="vvTelegramRenderLinks()"></div><div id="vv-telegram-links" class="note">Завантаження станцій…</div></div>';
+ setTimeout(vvTelegramLoadStaffLinks,0);
+ return '<div class="panel"><h2>✈️ Telegram-сповіщення</h2><p class="note">Клієнтські посилання станцій залишаються окремими. Для службових користувачів є спільне посилання менеджера/інсталятора та окреме посилання адміністратора.</p><div class="actions"><button class="primary" onclick="vvTelegramSetup()">Підключити / перевірити бота</button><button onclick="vvTelegramLoad()">Оновити список станцій</button><span id="vv-telegram-status" class="note">'+(vvTelegramUsername?'Бот: @'+esc(vvTelegramUsername):'Бот ще не підключено')+'</span></div><div id="vv-telegram-staff-links" class="panel">Завантаження службових посилань…</div><div class="field"><label>Пошук за адресою або назвою</label><input id="vv-telegram-search" type="search" placeholder="Введи адресу станції…" oninput="vvTelegramRenderLinks()"></div><div id="vv-telegram-links" class="note">Завантаження станцій…</div></div>';
 }
 async function vvTelegramSetup(){
  const el=document.getElementById('vv-telegram-status');if(el)el.textContent='Підключаємо бота…';
@@ -459,11 +460,19 @@ async function vvTelegramSyncStations(){
   vvTelegramRenderLinks();
  }catch(e){const root=document.getElementById('vv-telegram-links');if(root)root.textContent='Не вдалося синхронізувати станції: '+(e.message||e);}
 }
+let vvTelegramStaffLinks={};
+async function vvTelegramLoadStaffLinks(){
+ const root=document.getElementById('vv-telegram-staff-links');if(!root)return;
+ try{
+  const r=await vvTelegramRequest('staff-links');vvTelegramStaffLinks={staff:r.staff,admin:r.admin};
+  root.innerHTML='<h3>Службові посилання</h3><p class="note">Менеджер та інсталятор використовують одне спільне посилання. Адміністратор — окреме.</p><div class="actions"><button class="primary" data-url="'+esc(r.staff)+'" onclick="vvTelegramCopy(this.dataset.url)">Копіювати посилання менеджера / інсталятора</button><button data-url="'+esc(r.admin)+'" onclick="vvTelegramCopy(this.dataset.url)">Копіювати посилання адміністратора</button></div>';
+ }catch(e){root.textContent='Не вдалося отримати службові посилання: '+(e.message||e)}
+}
 async function vvTelegramLoad(){
  const root=document.getElementById('vv-telegram-links');if(!root||vvTelegramBusy)return;
  vvTelegramBusy=true;root.textContent='Завантаження…';
  try{
-  const r=await vvTelegramRequest('list-links');vvTelegramLinks=await vvTelegramAttachSubscribers(r.links||[]);vvTelegramUsername=r.username||vvTelegramUsername;
+  const r=await vvTelegramRequest('list-links');vvTelegramLinks=await vvTelegramAttachSubscribers(r.links||[]);vvTelegramUsername=r.username||vvTelegramUsername;await vvTelegramLoadStaffLinks();
   const status=document.getElementById('vv-telegram-status');if(status)status.textContent=vvTelegramUsername?'Бот: @'+vvTelegramUsername:'Бот ще не підключено';
   vvTelegramRenderLinks();
  }catch(e){root.textContent='Помилка: '+(e.message||e);}
@@ -1464,7 +1473,23 @@ async function vvSaveManager(i){
 // DEYE admin-only monitor. All Deye credentials remain in Supabase Edge Function Secrets.
 let vvDeyeOrganizations=[],vvDeyeCompanyId='',vvDeyeData=[],vvDeyeLoaded=false,vvDeyeError='',vvDeyeBusy=false,vvDeyeChecked='',vvDeyeFilter='all',vvDeyeQuery='';
 function vvDeyeStatus(s){const x=String(s.connectionStatus??s.status??'').trim().toUpperCase();if(['NORMAL','ONLINE','CONNECTED','TRUE','1'].includes(x))return 'online';if(['OFFLINE','DISCONNECTED','FALSE','0','ABNORMAL'].includes(x))return 'offline';if(['NO_DEVICE'].includes(x))return 'no_device';return 'unknown'}
-function vvDeyePage(){if(vvRole!=='admin')return '<div class="panel">Доступ лише адміністратору</div>';return `<div class="panel"><h2>⚡ Моніторинг DEYE</h2><div class="actions"><button class="primary" onclick="vvDeyeLoad(true)">↻ Оновити станції</button><button onclick="vvDeyeEnableNotifications()">🔔 Дозволити сповіщення</button>${window.vvDesktop?.isDesktop?'<button onclick="vvDeyeTestPush()">Надіслати тестове сповіщення</button>':''}<span id="vv-deye-time" class="note">${vvDeyeChecked?esc('Перевірено: '+new Date(vvDeyeChecked).toLocaleString('uk-UA')):'Ще не перевірено'}</span></div><p id="vv-deye-error" style="color:#ff9999">${esc(vvDeyeError)}</p><div id="vv-deye-filters" class="actions"></div><div class="field"><label>Пошук за назвою, адресою, ID</label><input id="vv-deye-query" placeholder="Знайти станцію" value="${esc(vvDeyeQuery)}" oninput="vvDeyeQuery=this.value;vvDeyeRender()"></div><div id="vv-deye-list"></div></div>`}
+function vvDeyePage(){if(vvRole!=='admin')return '<div class="panel">Доступ лише адміністратору</div>';setTimeout(vvGlobalAlertLoad,0);return `<div class="panel"><h2>⚡ Моніторинг DEYE</h2><div class="actions"><button class="primary" onclick="vvDeyeLoad(true)">↻ Оновити станції</button><button onclick="vvDeyeEnableNotifications()">🔔 Дозволити сповіщення</button>${window.vvDesktop?.isDesktop?'<button onclick="vvDeyeTestPush()">Надіслати тестове сповіщення</button>':''}<span id="vv-deye-time" class="note">${vvDeyeChecked?esc('Перевірено: '+new Date(vvDeyeChecked).toLocaleString('uk-UA')):'Ще не перевірено'}</span></div><p id="vv-deye-error" style="color:#ff9999">${esc(vvDeyeError)}</p><div id="vv-global-alerts" class="panel">Завантаження службових сповіщень…</div><div id="vv-deye-filters" class="actions"></div><div class="field"><label>Пошук за назвою, адресою, ID</label><input id="vv-deye-query" placeholder="Знайти станцію" value="${esc(vvDeyeQuery)}" oninput="vvDeyeQuery=this.value;vvDeyeRender()"></div><div id="vv-deye-list"></div></div>`}
+async function vvGlobalAlertLoad(){
+ const root=document.getElementById('vv-global-alerts');if(!root)return;
+ try{
+  const d=await vvTeam('get-global-alerts'),p=d.preferences||{alarm:true,low_voltage:true,high_voltage:true};
+  root.innerHTML='<h3>Загальні службові сповіщення з усіх станцій</h3><p class="note">Це особисті налаштування адміністратора. Події зникнення / відновлення мережі тут не надсилаються.</p><div class="grid"><label><input type="checkbox" id="vv-global-alarm" '+(p.alarm?'checked':'')+'> 🚨 Тривоги інверторів</label><label><input type="checkbox" id="vv-global-low" '+(p.low_voltage?'checked':'')+'> 🔻 Мала напруга</label><label><input type="checkbox" id="vv-global-high" '+(p.high_voltage?'checked':'')+'> 🔺 Велика напруга</label></div><button class="primary" style="margin-top:12px" onclick="vvGlobalAlertSave()">Зберегти налаштування</button><span id="vv-global-alert-status" class="note" style="margin-left:10px"></span>';
+ }catch(e){root.textContent='Не вдалося завантажити налаштування: '+(e.message||e)}
+}
+async function vvGlobalAlertSave(){
+ const status=document.getElementById('vv-global-alert-status');
+ try{
+  const preferences={alarm:!!document.getElementById('vv-global-alarm')?.checked,low_voltage:!!document.getElementById('vv-global-low')?.checked,high_voltage:!!document.getElementById('vv-global-high')?.checked};
+  await vvTeam('save-global-alerts',{preferences});
+  if(status)status.textContent='Збережено для цього акаунта.';
+  vvToast('Службові сповіщення збережено');
+ }catch(e){if(status)status.textContent='Помилка: '+e.message;vvToast(e.message,true)}
+}
 const vvDeyePinKey='vv-deye-pins-v1';
 function vvDeyePins(){try{const p=JSON.parse(localStorage.getItem(vvDeyePinKey)||'{}');return p&&typeof p==='object'?p:{}}catch{return {}}}
 function vvDeyePin(id){const pins=vvDeyePins();if(pins[id])delete pins[id];else pins[id]=true;try{localStorage.setItem(vvDeyePinKey,JSON.stringify(pins))}catch{}vvDeyeRender()}
