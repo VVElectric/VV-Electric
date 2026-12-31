@@ -1418,12 +1418,12 @@ function vvStartMemberRefresh(){
 function vvUsersPanel(){return `<div class="panel"><h2>Користувачі та дозволи</h2>
 <p class="note">Тільки адміністратор керує менеджерами. Менеджери можуть переглядати спільний склад і КП відповідно до дозволів. Операції доступні відповідно до встановлених дозволів.</p>
 <details style="margin:12px 0"><summary style="cursor:pointer;font-weight:700;padding:10px 0">＋ Додати менеджера</summary><div class="grid"><div class="field"><label>Ім’я користувача (латиницею)</label><input id="vv-new-username" autocomplete="off" placeholder="manager1"></div>
-<div class="field"><label>Пароль менеджера (від 12 символів)</label><input id="vv-new-password" type="password" autocomplete="new-password"></div></div>
+<div class="field"><label>Пароль (від 12 символів)</label><input id="vv-new-password" type="password" autocomplete="new-password"></div><div class="field"><label>Роль</label><select id="vv-new-role"><option value="manager">Менеджер</option><option value="installer">Інсталятор</option></select></div></div>
 <p><button class="primary" onclick="vvCreateManager()">Створити менеджера</button></p></details><p><button onclick="vvLoadMembers()">Оновити список менеджерів</button></p>
 <div id="vv-members"><p class="note">Натисніть «Оновити список».</p></div><details style="margin-top:14px"><summary style="cursor:pointer">Прибрані менеджери</summary><div id="vv-removed-members"></div></details></div>`}
 async function vvCreateManager(){
- const username=document.getElementById('vv-new-username').value.trim(),password=document.getElementById('vv-new-password').value;
- try{await vvTeam('create',{username,password});document.getElementById('vv-new-password').value='';await vvLoadMembers();vvToast('Менеджера створено. Налаштуйте дозволи.')}catch(e){alert(e.message)}
+ const username=document.getElementById('vv-new-username').value.trim(),password=document.getElementById('vv-new-password').value,role=document.getElementById('vv-new-role')?.value||'manager';
+ try{await vvTeam('create',{username,password,role});document.getElementById('vv-new-password').value='';await vvLoadMembers();vvToast('Менеджера створено. Налаштуйте дозволи.')}catch(e){alert(e.message)}
 }
 async function vvLoadMembers(silent=false){
  const el=document.getElementById('vv-members');if(!el)return;if(!silent)el.textContent='Завантаження…';
@@ -1431,33 +1431,33 @@ async function vvLoadMembers(silent=false){
 }
 function vvRenderMembers(){
  const el=document.getElementById('vv-members');if(!el)return;
- el.innerHTML=vvMembers.filter(x=>x.role==='manager'&&x.active).map((m,i)=>`<details class="panel" style="margin:12px 0;border:1px solid #51452b;padding:0;overflow:hidden">
+ el.innerHTML=vvMembers.filter(x=>(x.role==='manager'||x.role==='installer')&&x.active).map((m,i)=>`<details class="panel" style="margin:12px 0;border:1px solid #51452b;padding:0;overflow:hidden">
  <summary style="cursor:pointer;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style-position:inside;font-weight:700">
  <span>👤 ${esc(m.username)}</span><span style="font-size:12px;font-weight:400;color:${m.active?'#a8d3a4':'#d3aaa4'}">${m.active?'Активний':'Вимкнений'} · Налаштувати ▾</span></summary>
  <div style="padding:0 18px 18px;border-top:1px solid #51452b">
  <label style="display:flex;align-items:center;gap:10px;margin:14px 0"><input type="checkbox" id="vv-active-${i}" ${m.active?'checked':''}> Обліковий запис активний</label>
- <h4 style="margin:16px 0 10px">Дозволи менеджера</h4>
+ <h4 style="margin:16px 0 10px">Роль і дозволи</h4><label class="field"><span>Роль</span><select id="vv-role-${i}" data-vv-role-index="${i}"><option value="manager" ${m.role==='manager'?'selected':''}>Менеджер</option><option value="installer" ${m.role==='installer'?'selected':''}>Інсталятор</option></select></label>
  ${vvPermissionLabels.map(([key,label])=>`<label style="display:flex;align-items:center;gap:10px;margin:10px 0"><input type="checkbox" data-vv-permission="${key}" data-vv-index="${i}" ${m.permissions?.[key]?'checked':''}> ${label}</label>`).join('')}
  <button class="primary" onclick="vvSaveManager(${i})">Зберегти дозволи</button>
  <button style="margin-left:8px;border:1px solid #a75d5d;color:#ffb6b6" onclick="vvRemoveManager(${i})">Видалити менеджера</button></div></details>`).join('')||'<p class="note">Активних менеджерів немає.</p>';
  vvUpdatePresenceLabels();
  const removed=document.getElementById('vv-removed-members');
- if(removed)removed.innerHTML=vvMembers.filter(x=>x.role==='manager'&&!x.active).map((m,i)=>`<div style="padding:10px 0">${esc(m.username)} <button onclick="vvRestoreManager(${i})">Відновити</button></div>`).join('')||'<p class="note">Немає прибраних менеджерів.</p>';
+ if(removed)removed.innerHTML=vvMembers.filter(x=>(x.role==='manager'||x.role==='installer')&&!x.active).map((m,i)=>`<div style="padding:10px 0">${esc(m.username)} <button onclick="vvRestoreManager(${i})">Відновити</button></div>`).join('')||'<p class="note">Немає прибраних менеджерів.</p>';
 }
 async function vvRemoveManager(i){
- const m=vvMembers.filter(x=>x.role==='manager'&&x.active)[i];if(!m)return;
+ const m=vvMembers.filter(x=>(x.role==='manager'||x.role==='installer')&&x.active)[i];if(!m)return;
  if(!confirm('Прибрати менеджера «'+m.username+'» зі списку та заблокувати його вхід? Обліковий запис залишиться в Supabase, і його можна буде відновити.'))return;
  try{await vvTeam('update',{user_id:m.user_id,permissions:m.permissions||{},active:false});await vvLoadMembers();alert('Менеджера вимкнено та прибрано зі списку.')}catch(e){alert(e.message)}
 }
 async function vvRestoreManager(i){
- const m=vvMembers.filter(x=>x.role==='manager'&&!x.active)[i];if(!m)return;
+ const m=vvMembers.filter(x=>(x.role==='manager'||x.role==='installer')&&!x.active)[i];if(!m)return;
  if(!confirm('Відновити менеджера «'+m.username+'»?'))return;
  try{await vvTeam('update',{user_id:m.user_id,permissions:m.permissions||{},active:true});await vvLoadMembers()}catch(e){alert(e.message)}
 }
 async function vvSaveManager(i){
- const m=vvMembers.filter(x=>x.role==='manager'&&x.active)[i];if(!m)return;
+ const m=vvMembers.filter(x=>(x.role==='manager'||x.role==='installer')&&x.active)[i];if(!m)return;
  const permissions={};for(const [key] of vvPermissionLabels)permissions[key]=!!document.querySelector(`[data-vv-index="${i}"][data-vv-permission="${key}"]`)?.checked;
- try{await vvTeam('update',{user_id:m.user_id,permissions,active:document.getElementById('vv-active-'+i).checked});await vvLoadMembers();vvToast('Дозволи збережено. Дозволи застосовано до серверних операцій.')}catch(e){alert(e.message)}
+ try{await vvTeam('update',{user_id:m.user_id,permissions,role:document.getElementById('vv-role-'+i)?.value||m.role,active:document.getElementById('vv-active-'+i).checked});await vvLoadMembers();vvToast('Дозволи збережено. Дозволи застосовано до серверних операцій.')}catch(e){alert(e.message)}
 }
 
 
@@ -1856,10 +1856,10 @@ async function vvAndroidTestPush(){
   vvToast(message,true);
  }
 }
-let vvManagerStationData=[],vvManagerPinnedIds=[],vvManagerStationPrefs={};
-async function vvManagerLoadStations(){const root=document.getElementById('vv-manager-stations');if(!root)return;root.textContent='Завантаження станцій…';try{const d=await vvTeam('my-stations');vvManagerStationData=d.stations||[];vvManagerPinnedIds=d.pinned_station_ids||[];vvManagerStationPrefs=d.notification_preferences||{};vvManagerRenderStations()}catch(e){root.textContent='Не вдалося завантажити станції: '+e.message}}
-function vvManagerRenderStations(){const root=document.getElementById('vv-manager-stations');if(!root)return;if(!vvManagerStationData.length){root.innerHTML='<p class="note">Список станцій поки порожній. Адміністратор має оновити дані DEYE.</p>';return}root.innerHTML=vvManagerStationData.map(s=>{const id=vvEscape(s.id),p=vvManagerStationPrefs[s.id]||{};return '<div class="panel" style="margin:10px 0"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-vv-pin="'+id+'" '+(vvManagerPinnedIds.includes(s.id)?'checked':'')+'> <strong>'+vvEscape(s.address||s.name)+'</strong></label><small class="note">ID: '+id+'</small><div class="grid" style="margin-top:8px"><label><input type="checkbox" data-vv-event="grid" data-vv-station="'+id+'" '+(p.grid?'checked':'')+'> Мережа: зникнення / відновлення</label><label><input type="checkbox" data-vv-event="link" data-vv-station="'+id+'" '+(p.link?'checked':'')+'> Зв’язок інвертора</label><label><input type="checkbox" data-vv-event="error" data-vv-station="'+id+'" '+(p.error?'checked':'')+'> Аварії інвертора</label></div></div>'}).join('')}
-async function vvManagerSaveStations(){const status=document.getElementById('vv-manager-stations-status');try{const pinned=[...document.querySelectorAll('[data-vv-pin]:checked')].map(x=>x.dataset.vvPin),prefs={};for(const id of pinned){prefs[id]={grid:false,link:false,error:false};document.querySelectorAll('[data-vv-station="'+id+'"][data-vv-event]').forEach(x=>prefs[id][x.dataset.vvEvent]=x.checked)}await vvTeam('save-my-stations',{pinned_station_ids:pinned,notification_preferences:prefs});await vvTeam('manager-push-preferences');if(vvIsAndroidApp())await vvAndroidPushCall('android-preferences',{preferences:prefs});vvManagerPinnedIds=pinned;vvManagerStationPrefs=prefs;if(status)status.textContent='Збережено окремо для цього акаунта.';vvToast('Налаштування станцій збережено')}catch(e){if(status)status.textContent='Помилка: '+e.message;vvToast(e.message,true)}}
+let vvManagerStationData=[],vvManagerPinnedIds=[],vvManagerStationPrefs={},vvManagerGlobalPrefs={alarm:true,low_voltage:true,high_voltage:true};
+async function vvManagerLoadStations(){const root=document.getElementById('vv-manager-stations');if(!root)return;root.textContent='Завантаження станцій…';try{const d=await vvTeam('my-stations');vvManagerStationData=d.stations||[];vvManagerPinnedIds=d.pinned_station_ids||[];vvManagerStationPrefs=d.notification_preferences||{};vvManagerGlobalPrefs=d.global_alert_preferences||{alarm:true,low_voltage:true,high_voltage:true};vvManagerRenderStations()}catch(e){root.textContent='Не вдалося завантажити станції: '+e.message}}
+function vvManagerRenderStations(){const root=document.getElementById('vv-manager-stations');if(!root)return;root.innerHTML='<div class="panel"><b>Загальні службові сповіщення з усіх станцій</b><p class="note">Налаштування окремі для цього облікового запису. Повідомлення про зникнення та відновлення мережі тут не надсилаються.</p><div class="grid"><label><input type="checkbox" data-vv-global="alarm" '+(vvManagerGlobalPrefs.alarm?'checked':'')+'> 🚨 Тривоги інверторів</label><label><input type="checkbox" data-vv-global="low_voltage" '+(vvManagerGlobalPrefs.low_voltage?'checked':'')+'> 🔻 Мала напруга</label><label><input type="checkbox" data-vv-global="high_voltage" '+(vvManagerGlobalPrefs.high_voltage?'checked':'')+'> 🔺 Велика напруга</label></div></div><h3>Усі станції Deye ('+vvManagerStationData.length+')</h3>'+vvManagerStationData.map(s=>'<div class="panel" style="margin:8px 0;padding:12px"><b>'+vvEscape(s.address||s.name)+'</b><small class="note" style="display:block">ID: '+vvEscape(s.id)+'</small></div>').join('')||'<p class="note">Список станцій поки порожній. Онови дані DEYE.</p>'}
+async function vvManagerSaveStations(){const status=document.getElementById('vv-manager-stations-status');try{const global_alert_preferences={};document.querySelectorAll('[data-vv-global]').forEach(x=>global_alert_preferences[x.dataset.vvGlobal]=x.checked);await vvTeam('save-my-stations',{pinned_station_ids:[],notification_preferences:{},global_alert_preferences});await vvTeam('manager-push-preferences');if(vvIsAndroidApp())await vvAndroidPushCall('android-preferences',{preferences:{}});vvManagerGlobalPrefs=global_alert_preferences;if(status)status.textContent='Загальні сповіщення з усіх станцій збережено для цього акаунта.';vvToast('Налаштування сповіщень збережено')}catch(e){if(status)status.textContent='Помилка: '+e.message;vvToast(e.message,true)}}
 async function vvManagerEnablePush(){try{
  if(vvIsDesktopApp()){await vvDesktopNotify({title:'VV Electric',body:'Системні сповіщення Windows увімкнені.'});vvToast('Системні сповіщення Windows працюють');return;}
  if(vvIsAndroidApp()){
@@ -1884,7 +1884,7 @@ async function vvManagerEnablePush(){try{
  }catch(e){vvToast(e.message||'Помилка push',true)}}
 function vvManagerPrintReport(title,body){const w=window.open('','_blank');if(!w){vvToast('Дозволь відкривати вікна для друку PDF',true);return}w.document.write('<!doctype html><html lang="uk"><head><meta charset="utf-8"><title>'+vvEscape(title)+'</title><style>body{font:14px Arial;padding:28px;color:#222}h1{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:18px}td,th{border:1px solid #bbb;padding:8px;text-align:left}th{background:#eee}</style></head><body><h1>'+vvEscape(title)+'</h1>'+body+'</body></html>');w.document.close();setTimeout(()=>w.print(),300)}
 function vvManagerExtraPage(tabName,p,q,payload){
- if(tabName==='deye'){setTimeout(vvManagerLoadStations,0);return '<div class="panel"><h2>DEYE · Мої станції</h2><p class="note">Список станцій та особисті налаштування сповіщень цього акаунта.</p><div class="actions"><button onclick="vvManagerLoadStations()">Оновити</button><button class="primary" onclick="vvManagerSaveStations()">Зберегти</button></div><div id="vv-manager-stations">Завантаження…</div><p id="vv-manager-stations-status" class="note"></p></div>'}if(tabName==='telegram')return '<div class="panel"><h2>Telegram</h2><p class="note">Керування Telegram-посиланнями станцій та підписками ботом залишається за адміністратором.</p></div>';
+ if(tabName==='deye'){setTimeout(vvManagerLoadStations,0);return '<div class="panel"><h2>DEYE · Усі станції</h2><p class="note">Службові сповіщення надходять з усіх станцій і налаштовуються окремо для кожного акаунта.</p><div class="actions"><button onclick="vvManagerLoadStations()">Оновити</button><button class="primary" onclick="vvManagerSaveStations()">Зберегти сповіщення</button><button class="primary" onclick="vvManagerEnablePush()">Увімкнути push</button></div><div id="vv-manager-stations">Завантаження…</div><p id="vv-manager-stations-status" class="note"></p></div>'}if(tabName==='telegram')return '<div class="panel"><h2>Telegram</h2><p class="note">Керування Telegram-посиланнями станцій та підписками ботом залишається за адміністратором.</p></div>';
  if(tabName==='voltageJournal')return '<div class="panel"><h2>Журнал напруги</h2><p class="note">Перегляд журналу напруги потребує окремого дозволу адміністратора.</p></div>';
  if(tabName==='calculator'){const oldDb=db;db=payload;let out=calculator();db=oldDb;return out.replace('<div class="actions"><button class="primary" onclick="vvMetalAddToQuote()">Додати металоконструкцію в КП</button></div>','')};
  if(tabName==='fuel'){const entries=(payload.fuelEntries||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));const rows=entries.map(x=>'<tr><td>'+vvEscape(x.date)+'</td><td>'+vvEscape(x.km)+'</td><td>'+vvEscape((x.objects||[]).filter(Boolean).join(', ')||'—')+'</td><td>'+vvEscape(x.note||'')+'</td><td>'+Number(x.amount||0).toFixed(2)+' грн</td></tr>').join('');return '<div class="panel"><div class="toolbar"><h2>Паливні витрати</h2><button class="primary" onclick="vvManagerPrintFuel()">Зберегти PDF</button></div><div class="tablewrap"><table><thead><tr><th>Дата</th><th>Км</th><th>Об’єкти</th><th>Примітка</th><th>Сума</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'}
@@ -2026,7 +2026,7 @@ function vvManagerChangeLine(i,field,value){const v=Number(String(value).replace
 async function vvManagerSave(){const client=document.getElementById('vv-m-client').value.trim(),address=document.getElementById('vv-m-address').value.trim(),phone=document.getElementById('vv-m-phone').value.trim(),deposit=Number(document.getElementById('vv-m-deposit').value);try{await vvWorkspace('quote_save',{id:vvManagerEditing,quote:{client,address,phone,deposit,items:vvManagerItems}});vvDraftClear(true,vvManagerEditing);document.getElementById('vv-manager-editor').innerHTML='';await vvManagerRefresh();vvToast('КП збережено')}catch(e){alert(e.message)}}
 
 let vvWriteoffEditing=null,vvWriteoffItems=[],vvWriteoffPickerQty={};
-function vvWriteoffData(){return vvRole==='manager'?vvManagerData:db}
+function vvWriteoffData(){return ['manager','installer'].includes(vvRole)?vvManagerData:db}
 function vvWriteoffProducts(){return (vvWriteoffData().products||[]).filter(p=>p.type==='Товар').sort((a,b)=>String(a.name).localeCompare(String(b.name),'uk'))}
 function vvWriteoffQuotes(){return (vvWriteoffData().quotes||[]).slice().sort((a,b)=>Number(b.id)-Number(a.id))}
 function vvWriteoffRows(){return vvWriteoffData().writeoffs||[]}
@@ -2043,11 +2043,11 @@ function vvWriteoffRenderLines(update=true){
  if(update){const el=document.getElementById('vv-writeoff-lines');if(el)el.innerHTML=html}
  return html;
 }
-function vvWriteoffNew(){vvWriteoffEditing=null;vvWriteoffItems=[];if(vvRole==='manager')vvManagerScreen(vvManagerData);else render()}
+function vvWriteoffNew(){vvWriteoffEditing=null;vvWriteoffItems=[];if(['manager','installer'].includes(vvRole))vvManagerScreen(vvManagerData);else render()}
 function vvWriteoffEdit(id){
  const w=vvWriteoffRows().find(x=>Number(x.id)===Number(id));if(!w)return;
  vvWriteoffEditing=Number(w.id);vvWriteoffItems=(w.items||[]).map(x=>({...x}));
- if(vvRole==='manager')vvManagerScreen(vvManagerData);else render();
+ if(['manager','installer'].includes(vvRole))vvManagerScreen(vvManagerData);else render();
  const note=document.getElementById('vv-writeoff-note');if(note)note.value=w.note||'';
  const quote=document.getElementById('vv-writeoff-quote');if(quote)quote.value=String(w.quoteId);
  vvWriteoffRenderLines();
@@ -2080,7 +2080,7 @@ async function vvWriteoffSave(){
  try{
   await vvWorkspace('writeoff_save',{id:vvWriteoffEditing,quoteId,note,items:vvWriteoffItems});
   vvWriteoffEditing=null;vvWriteoffItems=[];
-  if(vvRole==='manager')await vvManagerRefresh();else await vvLoad();
+  if(['manager','installer'].includes(vvRole))await vvManagerRefresh();else await vvLoad();
   vvToast('Списання збережено');
  }catch(e){alert(e.message)}
 }
@@ -2097,7 +2097,7 @@ function vvManagerClosePreview(){document.body.classList.remove('vv-manager-prev
 function vvManagerPrint(){const el=document.querySelector('#vv-manager-quote .vv-manager-print-body');if(!el)return;vvPrintQuoteByDevice(el,'VV_Electric_KP.pdf')}
 let vvManagerRefreshBusy=false;
 function vvManagerInteractionOpen(){return document.body.classList.contains('vv-manager-preview-open')||!!document.getElementById('vv-manager-editor')?.textContent.trim();}
-async function vvManagerRefresh(){if(vvManagerRefreshBusy||vvManagerInteractionOpen())return;vvManagerRefreshBusy=true;try{const data=await vvWorkspace('read');if(vvRole!=='manager'||vvManagerInteractionOpen())return;vvPermissions=data.permissions||{};vvManagerScreen(data.payload);vvStatus('Спільні дані оновлено')}catch(e){vvToast(e.message,true)}finally{vvManagerRefreshBusy=false}}
+async function vvManagerRefresh(){if(vvManagerRefreshBusy||vvManagerInteractionOpen())return;vvManagerRefreshBusy=true;try{const data=await vvWorkspace('read');if(!['manager','installer'].includes(vvRole)||vvManagerInteractionOpen())return;vvPermissions=data.permissions||{};vvManagerScreen(data.payload);vvStatus('Спільні дані оновлено')}catch(e){vvToast(e.message,true)}finally{vvManagerRefreshBusy=false}}
 
 function vvStatus(msg,bad=false){const el=vvEl('vv-cloud-status');el.textContent=bad||/помилк|немає зв’язку|не збережено|база порожня/i.test(msg)?msg:'';el.style.color=bad?'#ff9999':'#b9c8ad'}
 function vvLock(locked){document.body.classList.toggle('vv-locked',locked);vvEl('vv-auth').style.display=locked?'flex':'none'}
@@ -2136,7 +2136,7 @@ async function vvLoad(){
   if(vvRole!=='admin'){
    const data=await vvWorkspace('read');vvPermissions=data.permissions||{};vvReady=false;vvManagerData=data.payload;
    vvManagerScreen(data.payload);vvLock(false);vvStatus('Режим менеджера · спільні КП');
-   await vvLocalWrite(vvUser.id,{role:'manager',payload:data.payload,permissions:vvPermissions,updated:Date.now()}).catch(()=>{});
+   await vvLocalWrite(vvUser.id,{role:vvRole,payload:data.payload,permissions:vvPermissions,updated:Date.now()}).catch(()=>{});
    return;
   }
   // On restart prefer pending local state to any newer server revision.
@@ -2150,7 +2150,7 @@ async function vvLoad(){
   await vvQueueLocalSave(false);
  }catch(error){
   const entry=await vvLocalRead(vvUser.id).catch(()=>null);
-  if(entry?.role==='manager'&&entry.payload){
+  if(['manager','installer'].includes(entry?.role)&&entry.payload){
    vvRole='manager';vvPermissions=entry.permissions||{};vvManagerScreen(entry.payload);vvLock(false);
    vvOffline=true;vvOfflineUI();return;
   }
@@ -2190,7 +2190,7 @@ async function cloudSave(){
  finally{vvSaving=false;}
 }
 async function vvPoll(){
- if(vvRole==='manager'){
+ if(['manager','installer'].includes(vvRole)){
   if(vvManagerInteractionOpen())return;
   if(navigator.onLine)await vvManagerRefresh();return;
  }
@@ -2203,7 +2203,7 @@ async function vvPoll(){
  }catch(e){vvOffline=true;vvOfflineUI();vvStatus('Немає зв’язку з базою: '+e.message,true)}
  finally{vvPollBusy=false}
 }
-async function vvRefresh(){if(vvOfflinePending||vvOfflineConflict){vvAlert('Спочатку синхронізуйте локальні зміни або експортуйте резервну копію.');return;}if(vvRole==='manager')return vvManagerRefresh();if(vvSaving||vvDirty||vvBlocked){alert('Є незбережені зміни. Спочатку експортуйте резервну копію.');return;}await vvLoad()}
+async function vvRefresh(){if(vvOfflinePending||vvOfflineConflict){vvAlert('Спочатку синхронізуйте локальні зміни або експортуйте резервну копію.');return;}if(['manager','installer'].includes(vvRole))return vvManagerRefresh();if(vvSaving||vvDirty||vvBlocked){alert('Є незбережені зміни. Спочатку експортуйте резервну копію.');return;}await vvLoad()}
 let vvAuthLoadPromise=null;
 function vvLoadOnce(){
  if(vvAuthLoadPromise)return vvAuthLoadPromise;
@@ -2320,7 +2320,7 @@ async function cloudBoot(){
 
 window.addEventListener('error',e=>{const x=document.getElementById('vv-cloud-status');if(x){x.textContent='Помилка інтерфейсу: '+e.message;x.style.color='#ff9999'};console.error(e.error)});
 window.addEventListener('unhandledrejection',e=>{const x=document.getElementById('vv-cloud-status');if(x){x.textContent='Помилка: '+String(e.reason?.message||e.reason);x.style.color='#ff9999'}});
-function vvAccountRender(){const user=vvUser||{};const username=vvAccountUsername||user.user_metadata?.username||user.email?.split('@')[0]||'—';const values={'vv-account-username':username,'vv-account-email':user.email||'Не вказано','vv-account-role':vvRole==='admin'?'Адміністратор':vvRole==='manager'?'Менеджер':'Не визначено','vv-account-connection':navigator.onLine&&!vvOffline?'Онлайн':'Немає зв’язку'};for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=value}}
+function vvAccountRender(){const user=vvUser||{};const username=vvAccountUsername||user.user_metadata?.username||user.email?.split('@')[0]||'—';const values={'vv-account-username':username,'vv-account-email':user.email||'Не вказано','vv-account-role':vvRole==='admin'?'Адміністратор':vvRole==='installer'?'Інсталятор':vvRole==='manager'?'Менеджер':'Не визначено','vv-account-connection':navigator.onLine&&!vvOffline?'Онлайн':'Немає зв’язку'};for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=value}}
 cloudBoot();</script><script>
 (function(){
  const form=document.getElementById('vv-auth-form');
@@ -2505,12 +2505,12 @@ function vvDraftList(manager){
  if(!rows.length)return '';
  return '<div class="panel"><h2>Автозбережені чернетки КП</h2><p class="note">Збережено на цьому пристрої. Не проведено та не синхронізовано.</p>'+rows.sort((a,b)=>b.d.at-a.d.at).map(({id,d})=>{const v=d.values,client=v[manager?'vv-m-client':'client']||'Без назви',phone=v[manager?'vv-m-phone':'quotePhone']||'',total=d.items.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.price)||0),0);return '<div style="border-top:1px solid #555;padding:12px 0"><strong>'+vvEscape(client)+'</strong> <span class="pill">Чернетка</span><div class="note">'+vvEscape(phone)+' · '+vvEscape(new Date(d.at).toLocaleString('uk-UA'))+' · '+vvManagerMoney(total)+'</div><div class="actions"><button class="primary" onclick="vvDraftOpen('+manager+',\''+id+'\')">Редагувати</button><button onclick="vvDraftRemove('+manager+',\''+id+'\')">Видалити чернетку</button></div></div>'}).join('')+'</div>';
 }
-function vvDraftRefreshList(){const el=document.getElementById('vv-local-drafts');if(el)el.innerHTML=vvDraftList(vvRole==='manager');}
+function vvDraftRefreshList(){const el=document.getElementById('vv-local-drafts');if(el)el.innerHTML=vvDraftList(['manager','installer'].includes(vvRole));}
 function vvDraftOpen(manager,id){vvDraftOpening=true;try{if(manager){if(id==='new')vvManagerEdit(null);else{const i=vvManagerData.quotes.findIndex(q=>String(q.id)===id&&q.editable);if(i<0)return vvAlert('КП недоступна для редагування');vvManagerEdit(i);}}else if(id==='new')newQuote();else editExistingQuote(Number(id));}finally{vvDraftOpening=false;}}
 async function vvDraftRemove(manager,id){if(!await vvConfirm('Видалити локальну чернетку?'))return;const active=manager?document.getElementById('vv-m-quote-editor'):document.getElementById('quotelines');if(active&&String((manager?vvManagerEditing:editQuote)??'new')===id){if(manager)document.getElementById('vv-manager-editor').replaceChildren();else cancelQuoteEditor();}vvDraftClear(manager,id==='new'?null:Number(id));}
 function vvDraftKey(manager,id){return vvUser?.id?'vv-quote-draft-v1:'+vvUser.id+':'+(manager?'manager':'admin')+':'+(id??'new'):null}
 function vvDraftSave(){
- const manager=vvRole==='manager', root=document.getElementById(manager?'vv-m-quote-editor':'quotelines');if(!root||!vvUser?.id)return;
+ const manager=['manager','installer'].includes(vvRole), root=document.getElementById(manager?'vv-m-quote-editor':'quotelines');if(!root||!vvUser?.id)return;
  const id=manager?vvManagerEditing:editQuote,key=vvDraftKey(manager,id),items=JSON.parse(JSON.stringify(manager?vvManagerItems:quoteItems));
  if(!items.length){try{if(key)localStorage.removeItem(key);vvDraftRefreshList()}catch(e){console.warn('Empty draft cleanup',e)}return;}
  const fields=manager?['vv-m-client','vv-m-address','vv-m-phone','vv-m-deposit']:['client','quoteAddress','quotePhone','quoteDeposit','pickproduct','pickqty'];
@@ -2610,7 +2610,7 @@ document.addEventListener('click',e=>{
 function vvInboxOpen(){const account=document.getElementById('vv-account-popover');if(account)account.hidden=true;const inbox=document.getElementById('vv-inbox-overlay');inbox.style.removeProperty('display');inbox.hidden=false;vvInboxRefresh()}
 function vvInboxClose(){const detail=document.getElementById('vv-inbox-detail');if(detail)detail.remove();const inbox=document.getElementById('vv-inbox-overlay');if(inbox){inbox.hidden=true;inbox.style.display='none'}}
 function vvAccountRenderer(){return vvAccountRender();}
-function vvAccountRender(){const user=vvUser||{};const username=vvAccountUsername||user.user_metadata?.username||user.email?.split('@')[0]||'—';const values={'vv-account-username':username,'vv-account-email':user.email||'Не вказано','vv-account-role':vvRole==='admin'?'Адміністратор':vvRole==='manager'?'Менеджер':'Не визначено','vv-account-connection':navigator.onLine&&!vvOffline?'Онлайн':'Немає зв’язку'};for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=value}}
+function vvAccountRender(){const user=vvUser||{};const username=vvAccountUsername||user.user_metadata?.username||user.email?.split('@')[0]||'—';const values={'vv-account-username':username,'vv-account-email':user.email||'Не вказано','vv-account-role':vvRole==='admin'?'Адміністратор':['manager','installer'].includes(vvRole)?'Менеджер':'Не визначено','vv-account-connection':navigator.onLine&&!vvOffline?'Онлайн':'Немає зв’язку'};for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=value}}
 function vvAccountToggle(e){e.stopPropagation();const p=document.getElementById('vv-account-popover');vvAccountRender();p.hidden=!p.hidden}
 document.addEventListener('click',e=>{const p=document.getElementById('vv-account-popover');if(p&&!p.hidden&&!e.target.closest('.vv-header-actions'))p.hidden=true});
 document.addEventListener('click',e=>{const panel=document.getElementById('vv-roster-panel');if(panel&&!panel.hidden&&!e.target.closest('#vv-roster-panel')&&!e.target.closest('#vv-roster-button')){panel.hidden=true;document.getElementById('vv-roster-button')?.setAttribute('aria-expanded','false')}});
